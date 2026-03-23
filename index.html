@@ -1,0 +1,1898 @@
+<!--
+    File: index.html
+    Purpose: Main single-page shell for the Project Manager app.
+    Notes:
+    - Contains all major views, shared modals, and script loading order.
+    - Home dashboard was added to provide quick operational access.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Edu's Project Management</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body class="dark-mode">
+
+    <div class="app-container">
+        <nav class="sidebar">
+            <div class="logo-section">
+                <i class="fas fa-shield-halved"></i>
+                <span>Project Manager</span>
+            </div>
+            
+            <ul class="nav-links" id="main-nav">
+                <li class="nav-item active" data-target="home-view"><i class="fas fa-home"></i> Home</li>
+                <li class="nav-item" data-target="reports-view"><i class="fas fa-chart-line"></i> Reports</li>
+                <li class="nav-item" data-target="calendar-view"><i class="fas fa-calendar-alt"></i> Calendar</li>
+                <li class="nav-item" data-target="projects-view"><i class="fas fa-briefcase"></i> Projects</li>
+                <li class="nav-item" data-target="tasks-view"><i class="fas fa-list-check"></i> Tasks</li>
+                <li class="nav-item" data-target="folders-view"><i class="fas fa-folder-tree"></i> Folders</li>
+                <li class="nav-item" data-target="notes-view"><i class="fas fa-sticky-note"></i> Notes</li>
+            </ul>
+
+            <div class="sidebar-footer">
+                <button class="btn-side" id="import-data-btn"><i class="fas fa-file-import"></i> Import</button>
+                <button class="btn-side" id="export-data-btn"><i class="fas fa-file-export"></i> Export</button>
+                <button class="btn-side" id="download-template-btn"><i class="fas fa-file-arrow-down"></i> Download Template</button>
+                <button class="btn-side" id="settings-btn"><i class="fas fa-gear"></i> Settings</button>
+            </div>
+        </nav>
+
+        <main class="content">
+            <header class="top-bar">
+                <div class="search-container top-search-shell">
+                    <div class="top-search-icon">
+                        <i class="fas fa-search"></i>
+                    </div>
+                    <div class="top-search-copy">
+                        <span class="top-search-kicker">Global Search</span>
+                        <input id="global-search-input" type="text" placeholder="Search...">
+                    </div>
+                    <button id="global-search-clear-btn" class="top-search-clear" type="button" title="Clear search">Esc</button>
+                </div>
+                <div class="top-print-menu-wrap">
+                    <button id="top-print-menu-btn" class="btn-outline top-print-menu-btn" type="button" aria-haspopup="true" aria-expanded="false">
+                        <i class="fas fa-print"></i>
+                        <span>Print</span>
+                        <i class="fas fa-chevron-down"></i>
+                    </button>
+                    <div id="top-print-dropdown" class="top-print-dropdown hidden">
+                        <button id="top-print-sales-order-btn" class="top-print-dropdown-item" type="button">Print Sales Order</button>
+                        <button id="top-print-project-btn" class="top-print-dropdown-item" type="button">Print Project</button>
+                    </div>
+                </div>
+                <div class="user-profile-section top-alerts-bar">
+                    <button id="top-osla-btn" class="top-status-pill top-status-pill-osla" type="button" title="Open OSLA list">
+                        <span id="top-osla-count" class="top-status-pill-count">0</span>
+                        <span class="top-status-pill-label">OSLA</span>
+                    </button>
+                    <button id="top-alerts-btn" class="top-icon-btn top-bell-btn" type="button" title="Open notification center" aria-label="Open notification center">
+                        <i class="fas fa-bell"></i>
+                        <span id="top-alerts-count" class="top-icon-badge">0</span>
+                    </button>
+                    <div class="top-user-menu-wrap">
+                        <button id="top-user-menu-btn" class="avatar-circle user-avatar-btn" type="button" title="Open user menu" aria-label="Open user menu">
+                            <span id="top-user-avatar-label">EB</span>
+                        </button>
+                        <div id="top-user-dropdown" class="top-user-dropdown">
+                            <button id="top-user-profile-btn" class="top-user-dropdown-item" type="button">Profile</button>
+                            <button id="top-user-auth-btn" class="top-user-dropdown-item" type="button">Logout</button>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <div id="view-container">
+
+<!--- =========================== HOME VIEW ================= -->
+<section id="home-view" class="tab-content active">
+    <!--
+        Home dashboard layout:
+        - True 3-column x 2-row grid.
+        - Each card is focused on one quick-access operational area.
+        - Home-specific modals are placed near the end of the document.
+    -->
+    <div class="view-header home-view-header">
+        <div>
+            <h2>Home Dashboard</h2>
+            <p class="home-subtitle">Quick access to reminders, pending orders, SLA risks, links, guidelines, and invoicing.</p>
+        </div>
+    </div>
+
+    <div class="home-dashboard-grid">
+        <article class="home-card home-card-reminders">
+            <div class="home-card-header">
+                <div>
+                    <h3>Reminders</h3>
+                    <p>Track time-based reminders for follow-up work.</p>
+                </div>
+                <button id="home-add-reminder-btn" class="home-icon-action" type="button" title="Add Reminder" aria-label="Add Reminder">
+                    <i class="fas fa-plus"></i>
+                </button>
+            </div>
+            <div class="home-card-body home-card-body-compact">
+                <div class="home-list home-reminders-list">
+                    <div class="home-list-row home-list-head home-reminders-head">
+                        <span>Item Name</span>
+                        <span>Actions</span>
+                    </div>
+                    <div id="home-reminders-list" class="home-list-body">
+                        <div class="empty-text">No reminders yet</div>
+                    </div>
+                </div>
+            </div>
+        </article>
+
+        <article class="home-card home-card-pending-po">
+            <div class="home-card-header">
+                <div>
+                    <h3>Pending Purchase Orders</h3>
+                    <p>Shows PO items with pending statuses such as Pending Confirmation and Pending Proof.</p>
+                </div>
+            </div>
+            <div class="home-card-body home-card-body-compact">
+                <div id="home-pending-po-list" class="home-click-list">
+                    <div class="empty-text">No pending purchase orders</div>
+                </div>
+            </div>
+        </article>
+
+        <article class="home-card home-card-guidelines">
+            <div class="home-card-header">
+                <div>
+                    <h3>Guidelines</h3>
+                    <p>Store processes, notes, attachments, and related links.</p>
+                </div>
+                <button id="home-add-guideline-btn" class="home-icon-action" type="button" title="Add Guideline" aria-label="Add Guideline">
+                    <i class="fas fa-plus"></i>
+                </button>
+            </div>
+            <div class="home-card-body home-card-body-compact">
+                <div class="home-list home-guidelines-list">
+                    <div class="home-list-row home-list-head home-guidelines-head">
+                        <span>Guideline Name</span>
+                        <span>Actions</span>
+                    </div>
+                    <div id="home-guidelines-list" class="home-list-body">
+                        <div class="empty-text">No guidelines yet</div>
+                    </div>
+                </div>
+            </div>
+        </article>
+
+        <article class="home-card home-card-sla">
+            <div class="home-card-header">
+                <div>
+                    <h3>Sales Orders at SLA Risk</h3>
+                    <p>Shows sales orders that are already out of SLA or due to become out of SLA tomorrow.</p>
+                </div>
+            </div>
+            <div class="home-card-body home-card-body-compact">
+                <div id="home-sla-risk-list" class="home-click-list">
+                    <div class="empty-text">No SLA risks found</div>
+                </div>
+            </div>
+        </article>
+
+        <article class="home-card home-card-links">
+            <div class="home-card-header">
+                <div>
+                    <h3>Important Links</h3>
+                    <p>Save commonly used tools and open them in a new tab.</p>
+                </div>
+                <button id="home-add-link-btn" class="home-icon-action" type="button" title="Add Link" aria-label="Add Link">
+                    <i class="fas fa-plus"></i>
+                </button>
+            </div>
+            <div class="home-card-body home-card-body-compact">
+                <div class="home-list home-links-list">
+                    <div class="home-list-row home-list-head home-links-head">
+                        <span>Name Link</span>
+                        <span>Actions</span>
+                    </div>
+                    <div id="home-links-list" class="home-list-body">
+                        <div class="empty-text">No important links yet</div>
+                    </div>
+                </div>
+            </div>
+        </article>
+
+        <article class="home-card home-card-invoicing">
+            <div class="home-card-header">
+                <div>
+                    <h3>Invoicing</h3>
+                    <p>Shows sales orders with status containing invoice or invoicing.</p>
+                </div>
+            </div>
+            <div class="home-card-body home-card-body-compact">
+                <div id="home-invoicing-list" class="home-click-list">
+                    <div class="empty-text">No invoicing sales orders found</div>
+                </div>
+            </div>
+        </article>
+    </div>
+</section>
+
+
+
+<!--- ==================== REPORTS VIEW ========================= -->
+<section id="reports-view" class="tab-content">
+    <div class="view-header">
+        <h2>Executive Dashboard</h2>
+        <div class="reports-actions">
+            <button id="reports-refresh-btn" class="btn-outline">Refresh</button>
+        </div>
+    </div>
+
+    <div class="kpi-grid reports-kpi-grid">
+        <div class="kpi-column kpi-stack-spaced">
+            <div class="kpi-card-row">Total Open Orders: <span id="reports-open-orders" class="val">0 | $0.00</span></div>
+            <div class="kpi-card-row">Invoiced Orders: <span id="reports-invoiced-orders" class="val">0 | $0.00</span></div>
+            <div class="kpi-card-row">Pre-Bill: <span id="reports-prebill-orders" class="val">0 | $0.00</span></div>
+        </div>
+
+        <div class="kpi-column kpi-stack-spaced">
+            <div class="kpi-card-row">Total Samples: <span id="reports-samples" class="val">0 | $0.00</span></div>
+            <div class="kpi-card-row">Total Shipped: <span id="reports-shipped" class="val">0</span></div>
+            <div class="kpi-card-row critical">Out of SLA (OSLA): <span id="reports-osla-count" class="val">0</span></div>
+        </div>
+
+        <div class="kpi-column">
+            <div class="reports-mini-chart-card">
+    <div class="reports-mini-chart-header">
+        <span>Monthly Margin With Freight by Account</span>
+        <span id="reports-mini-chart-caption" class="reports-mini-chart-caption">Month-to-month movement</span>
+    </div>
+    <div class="reports-mini-chart-layout">
+        <div id="reports-mini-chart-legend" class="reports-mini-chart-legend">
+            <div class="empty-text">No accounts</div>
+        </div>
+        <div id="reports-mini-chart" class="reports-mini-chart">
+            <div class="empty-text">No trend data yet</div>
+        </div>
+    </div>
+</div>
+        </div>
+    </div>
+
+    <div class="charts-container reports-financial-section">
+        <div class="chart-header">
+            <h3>Performance Trends</h3>
+            <div class="chart-filters report-filters-wrap">
+                <div class="filter-item">
+                    <label>View:</label>
+                    <select id="reports-period-type" class="report-select">
+                        <option value="monthly">Monthly</option>
+                        <option value="quarterly">Quarterly</option>
+                        <option value="yearly">Yearly</option>
+                        <option value="fiscal">Fiscal Year</option>
+                    </select>
+                </div>
+                <div class="filter-item">
+                    <label>Period:</label>
+                    <select id="reports-period-value" class="report-select"></select>
+                </div>
+                <div class="filter-item">
+                    <label>FY End:</label>
+                    <input id="reports-fy-end" type="date" class="report-select" value="2026-12-31">
+                </div>
+                <div class="filter-item">
+                    <label>Account:</label>
+                    <select id="reports-account-filter" class="report-select">
+                        <option value="">All Accounts</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div id="reports-summary-cards" class="reports-summary-cards">
+            <div class="summary-card">
+                <div class="summary-label">Revenue</div>
+                <div id="reports-revenue" class="summary-value">$0.00</div>
+            </div>
+            <div class="summary-card">
+                <div class="summary-label">Freight</div>
+                <div id="reports-freight" class="summary-value">$0.00</div>
+            </div>
+            <div class="summary-card">
+                <div class="summary-label">Total COGS</div>
+                <div id="reports-cost" class="summary-value">$0.00</div>
+            </div>
+            <div class="summary-card">
+                <div class="summary-label">Gross Margin</div>
+                <div id="reports-margin" class="summary-value">$0.00</div>
+            </div>
+            <div class="summary-card">
+                <div class="summary-label">GM Pre-Freight</div>
+                <div id="reports-gm-pre" class="summary-value">0.00%</div>
+            </div>
+            <div class="summary-card">
+                <div class="summary-label">GM With-Freight</div>
+                <div id="reports-gm-with" class="summary-value">0.00%</div>
+            </div>
+            <div class="summary-card">
+                <div class="summary-label">Starting Margin</div>
+                <div id="reports-starting-margin" class="summary-value">0.00%</div>
+            </div>
+            <div class="summary-card">
+                <div class="summary-label">Margin Difference</div>
+                <div id="reports-margin-diff" class="summary-value">0.00%</div>
+            </div>
+        </div>
+
+        <div class="reports-details-layout">
+            <div class="reports-panel">
+                <div class="reports-panel-header">
+                    <h4>Period Breakdown</h4>
+                    <span id="reports-period-caption" class="reports-panel-caption">No data</span>
+                </div>
+                <div class="reports-table-wrap">
+                    <table class="report-data-table">
+                        <thead>
+                            <tr>
+                                <th>Bucket</th>
+                                <th>Orders</th>
+                                <th>Revenue</th>
+                                <th>Freight</th>
+                                <th>Cost</th>
+                                <th>Gross Margin</th>
+                                <th>GM With-Freight</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reports-breakdown-body">
+                            <tr><td colspan="7" class="empty-text">Import data to view trends</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="reports-panel">
+                <div class="reports-panel-header">
+                    <h4>Sales Orders In Scope</h4>
+                    <span id="reports-scope-caption" class="reports-panel-caption">0 rows</span>
+                </div>
+                <div class="reports-table-wrap">
+                    <table class="report-data-table compact">
+                        <thead>
+                            <tr>
+                                <th>Project</th>
+                                <th>SO</th>
+                                <th>Account</th>
+                                <th>Date</th>
+                                <th>Status</th>
+                                <th>Revenue</th>
+                                <th>Total COGS</th>
+                                <th>Gross Margin</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reports-orders-body">
+                            <tr><td colspan="8" class="empty-text">Import data to view sales orders</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!--- ================== CALENDAR VIEW ============================ -->
+<section id="calendar-view" class="tab-content">
+
+    <div class="calendar-nav">
+
+        <div class="calendar-controls">
+            <button id="prev-month" class="btn-outline">
+                <i class="fas fa-chevron-left"></i>
+            </button>
+
+            <h2 id="calendar-title">March 2026</h2>
+
+            <button id="next-month" class="btn-outline">
+                <i class="fas fa-chevron-right"></i>
+            </button>
+        </div>
+
+        <button id="today-btn" class="btn-outline">Today</button>
+
+    </div>
+
+    <div class="calendar-grid"></div>
+
+</section>
+
+
+
+<section id="folders-view" class="tab-content">
+
+<div class="view-header">
+<h2>Folders</h2>
+<button id="new-folder-btn" class="btn-primary">+ New Folder</button>
+</div>
+
+<div class="folders-layout">
+
+    <div class="folders-sidebar">
+
+        <div class="folder-search">
+            <input type="text" placeholder="Search folders">
+        </div>
+
+        <ul id="folders-list"></ul>
+
+    </div>
+
+    <div class="folders-content">
+
+        <div id="folder-empty">
+            <p class="empty-state">Select a folder to view its contents</p>
+        </div>
+
+        <div id="folder-content" style="display:none;">
+            <div class="folder-content-header">
+                <h3 id="folder-title"></h3>
+                <p id="folder-description" class="folder-description-text"></p>
+            </div>
+
+            <div class="folder-table-wrap">
+                <table class="folder-records-table">
+                    <thead>
+                        <tr>
+                            <th style="width:150px;">Label</th>
+                            <th style="width:320px;">Linked Record</th>
+                            <th style="width:180px;">Status</th>
+                            <th>Comments</th>
+                        </tr>
+                    </thead>
+                    <tbody id="folder-records-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+</section>
+
+<!--- ----------PROJECTS VIEW --------------------------->
+<section id="projects-view" class="tab-content">
+    <div class="view-header projects-view-header">
+        <h2>Projects</h2>
+        <div class="projects-header-controls">
+            <div class="projects-header-row projects-header-row-top">
+                <div class="projects-filter-grid projects-filter-grid-top">
+                    <select id="project-filter-opportunity">
+                        <option value="">All Opportunities</option>
+                    </select>
+
+                    <select id="project-filter-client-name">
+                        <option value="">All Client Names</option>
+                    </select>
+
+                    <select id="project-filter-client-account">
+                        <option value="">All Client Accounts</option>
+                    </select>
+
+                    <select id="project-filter-sales-person">
+                        <option value="">All Sales Persons</option>
+                    </select>
+
+                    <select id="project-filter-psa">
+                        <option value="">All PSA</option>
+                    </select>
+                </div>
+
+                <div class="projects-header-actions">
+                    <button id="new-project-btn" class="btn-primary">+ New Project</button>
+                </div>
+            </div>
+
+            <div class="projects-header-row projects-header-row-bottom">
+    <div class="project-secondary-toggles">
+        <div class="toggle-item toggle-chip">
+            <span>Show All</span>
+            <label class="switch" for="project-filter-show-all">
+                <input id="project-filter-show-all" type="checkbox">
+                <span class="slider"></span>
+            </label>
+        </div>
+
+        <div class="toggle-item toggle-chip">
+            <span>Invoiced</span>
+            <label class="switch" for="project-filter-invoiced">
+                <input id="project-filter-invoiced" type="checkbox">
+                <span class="slider"></span>
+            </label>
+        </div>
+
+        <div class="toggle-item toggle-chip">
+            <span>Pre-Bill</span>
+            <label class="switch" for="project-filter-prebill">
+                <input id="project-filter-prebill" type="checkbox">
+                <span class="slider"></span>
+            </label>
+        </div>
+
+        <div class="toggle-item toggle-chip">
+            <span>Work</span>
+            <label class="switch" for="project-filter-work-toggle">
+                <input id="project-filter-work-toggle" type="checkbox">
+                <span class="slider"></span>
+            </label>
+        </div>
+    </div>
+</div>
+        </div>
+    </div>
+
+    <div id="projects-empty-state" class="empty-state">
+        No projects found.
+    </div>
+
+    <div id="projects-list" class="projects-list"></div>
+</section>
+<!--- ----------PROJECTS VIEW --------------------------->
+
+
+
+
+<!--- ----------NOTES VIEW --------------------------->
+<section id="notes-view" class="tab-content">
+    <div class="view-header">
+        <h2>Notes</h2>
+        <div class="notes-actions">
+            <div class="inner-search">
+                <i class="fas fa-search"></i>
+                <input id="notes-search-input" type="text" placeholder="Search notes...">
+            </div>
+            <button id="new-note-btn" class="btn-primary">+ New Note</button>
+        </div>
+    </div>
+
+    <div id="notes-empty-state" class="empty-state">
+        No notes yet. Click "+ New Note" to create one.
+    </div>
+
+    <div id="notes-board" class="notes-board"></div>
+</section>
+<!--- ----------NOTES VIEW --------------------------->
+
+
+
+<!--- ----------TASKS VIEW --------------------------->
+<section id="tasks-view" class="tab-content">
+    <div class="view-header">
+        <h2>Tasks</h2>
+        <button id="new-task-btn" class="btn-primary">+ New Task</button>
+    </div>
+
+<div class="tasks-toolbar">
+    <div class="tasks-toolbar-left">
+        <div class="task-filter-block">
+            <span class="task-filter-label">Priority</span>
+
+            <label class="task-switch-label">
+                <input type="checkbox" id="filter-priority-high" checked>
+                <span class="task-switch-slider"></span>
+                <span>High</span>
+            </label>
+
+            <label class="task-switch-label">
+                <input type="checkbox" id="filter-priority-mid" checked>
+                <span class="task-switch-slider"></span>
+                <span>Mid</span>
+            </label>
+
+            <label class="task-switch-label">
+                <input type="checkbox" id="filter-priority-low" checked>
+                <span class="task-switch-slider"></span>
+                <span>Low</span>
+            </label>
+        </div>
+    </div>
+
+    <div class="tasks-toolbar-right">
+        <div class="task-filter-block">
+            <span class="task-filter-label">Status</span>
+
+            <label class="task-switch-label">
+                <input type="checkbox" id="filter-status-done">
+                <span class="task-switch-slider"></span>
+                <span>Done</span>
+            </label>
+        </div>
+    </div>
+</div>
+
+    <div class="tasks-table-wrap">
+        <table class="tasks-table">
+            <thead>
+                <tr>
+                    <th style="width:50px;">Done</th>
+                    <th style="width:220px;">Task Name</th>
+                    <th style="width:140px;">Due Date</th>
+                    <th style="width:110px;">Priority</th>
+                    <th style="width:320px;">Linked Project</th>
+                    <th>Notes</th>
+                </tr>
+            </thead>
+            <tbody id="tasks-table-body"></tbody>
+        </table>
+
+        <div id="tasks-empty-state" class="empty-state" style="display:none;">
+            No tasks found.
+        </div>
+    </div>
+</section>
+<!--- ----------TASKS VIEW --------------------------->
+
+                
+
+            </div>
+        </main>
+
+</div>
+</div>
+
+<!--- ------------------MODALS --------- --->
+
+<!-- PROJECT MODAL -->
+<div id="project-modal" class="modal hidden">
+    <div class="modal-content project-modal-content">
+        <div class="modal-header">
+            <h3 id="project-modal-title">New Project</h3>
+            <button id="close-project-modal" class="modal-close-btn">✕</button>
+        </div>
+
+        <div class="modal-body project-modal-body">
+            <div class="project-modal-section">
+                <h4>Project Information Group</h4>
+
+                <div class="form-grid two-col">
+                    <div class="form-group">
+                        <label for="project-id-input">Project ID</label>
+                        <input id="project-id-input" type="text">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="project-opportunity-name-input">Opportunity Name</label>
+                        <input id="project-opportunity-name-input" type="text">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="project-priority-input">Priority</label>
+                        <select id="project-priority-input">
+                            <option value="normal" selected>Normal</option>
+                            <option value="firm-ihd">Firm IHD</option>
+                            <option value="rush">Rush</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="project-order-type-input">Order Type</label>
+                        <select id="project-order-type-input">
+                            <option value="full" selected>Full</option>
+                            <option value="sample">Sample</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="project-order-date-input">Order Date</label>
+                        <input id="project-order-date-input" type="date">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="project-order-status-input">Order Status</label>
+                        <select id="project-order-status-input">
+                            	<option value="New Order">New Order</option>
+    				<option value="On Going">On Going</option>
+    				<option value="Completed">Completed</option>
+    				<option value="Invoiced">Invoiced</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="project-custom-fields-container"></div>
+            </div>
+
+            <div class="project-modal-section">
+                <h4>Projects Margin Information</h4>
+
+                <div class="form-grid two-col">
+                    <div class="form-group">
+                        <label>Total EBS Subtotal</label>
+                        <input id="project-total-ebs-subtotal-display" type="text" readonly>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Total Freight Charges</label>
+                        <input id="project-total-freight-charge-display" type="text" readonly>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Average Margin for all SOs</label>
+                        <input id="project-average-margin-display" type="text" readonly>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Total COGS for all Sales Orders</label>
+                        <input id="project-total-cogs-display" type="text" readonly>
+                    </div>
+                </div>
+            </div>
+
+            <div class="project-modal-section">
+                <div class="project-section-header">
+                    <h4>Sales Orders</h4>
+                    <button id="add-sales-order-btn" type="button" class="btn-outline">
+                        <i class="fas fa-plus"></i> Add Sales Order
+                    </button>
+                </div>
+
+                <div class="project-sales-orders-wrap">
+                    <table class="project-sales-orders-table">
+                        <thead>
+                            <tr>
+                                <th>SO # / ID</th>
+                                <th>Client Name</th>
+                                <th>EBS Subtotal</th>
+                                <th>Freight Charge</th>
+                                <th>Total COGS</th>
+                                <th>Margin With Freight</th>
+                                <th>In Hands Date</th>
+                                <th style="width:80px;">Edit</th>
+                            </tr>
+                        </thead>
+                        <tbody id="project-sales-orders-body"></tbody>
+                    </table>
+
+                    <div id="project-sales-orders-empty" class="empty-text">No sales orders yet.</div>
+                </div>
+                <div id="purchase-order-custom-fields-container"></div>
+            </div>
+        </div>
+
+        <div class="modal-footer project-modal-footer">
+            <button id="project-notes-btn" class="btn-outline">Comments</button>
+            <button id="project-attachment-btn" class="btn-outline">Attachment</button>
+            <button id="project-history-btn" class="btn-outline">History</button>
+            <button id="project-manual-activity-btn" class="btn-outline">Manual Activity</button>
+            <button id="delete-project-btn" class="btn-danger" style="display:none;">Delete</button>
+            <button id="save-project-btn" class="btn-primary">Save Project</button>
+        </div>
+    </div>
+</div>
+
+<!-- SALES ORDER MODAL -->
+<div id="sales-order-modal" class="modal hidden">
+    <div class="modal-content sales-order-modal-content">
+        <div class="modal-header">
+            <h3 id="sales-order-modal-title">New Sales Order</h3>
+            <button id="close-sales-order-modal" class="modal-close-btn">✕</button>
+        </div>
+
+        <div class="modal-body project-modal-body">
+            <div class="project-modal-section">
+                <h4>Sales Orders Group</h4>
+
+                <div class="form-grid two-col">
+                    <div class="form-group">
+                        <label for="sales-order-number-input">SO Number</label>
+                        <input id="sales-order-number-input" type="text">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="sales-order-prebill-input">Pre-bill</label>
+                        <select id="sales-order-prebill-input">
+                            <option value="no" selected>No</option>
+                            <option value="yes">Yes</option>
+                        </select>
+                    </div>
+
+<div class="form-group">
+    <label for="sales-order-status-input">Order Status</label>
+    <select id="sales-order-status-input">
+        <option value="New Order Entry">New Order Entry</option>
+        <option value="PROOF">PROOF</option>
+        <option value="In Production">In Production</option>
+        <option value="Partial In Production">Partial In Production</option>
+        <option value="In Progress">In Progress</option>
+        <option value="Preparing Invoice Packet">Preparing Invoice Packet</option>
+        <option value="Pending Invoice Approval">Pending Invoice Approval</option>
+        <option value="For Releasing">For Releasing</option>
+        <option value="Invoiced">Invoiced</option>
+        <option value="Closed / Partially Delivered">Closed / Partially Delivered</option>
+        <option value="Closed / All Delivered">Closed / All Delivered</option>
+    </select>
+</div>
+
+                    <div class="form-group">
+                        <label for="sales-order-sales-person-input">Sales Person</label>
+                        <input id="sales-order-sales-person-input" type="text">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="sales-order-psa-name-input">PSA Name</label>
+                        <input id="sales-order-psa-name-input" type="text">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="sales-order-ebs-ship-date-input">EBS Ship Date</label>
+                        <input id="sales-order-ebs-ship-date-input" type="date">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="sales-order-in-hands-date-input">In Hands Date</label>
+                        <input id="sales-order-in-hands-date-input" type="date">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="sales-order-sla-display">SLA</label>
+                        <input id="sales-order-sla-display" type="text" readonly>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="sales-order-desired-freight-margin-input">Desired Freight Margin</label>
+                        <input id="sales-order-desired-freight-margin-input" type="number" step="0.0001">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="sales-order-invoice-date-input">Invoice Date</label>
+                        <input id="sales-order-invoice-date-input" type="date">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="sales-order-invoice-number-input">Invoice Number</label>
+                        <input id="sales-order-invoice-number-input" type="text">
+                    </div>
+                </div>
+                <div id="sales-order-custom-fields-container"></div>
+            </div>
+
+            <div class="project-modal-section">
+                <h4>Client Information Group</h4>
+
+                <div class="form-grid two-col">
+                    <div class="form-group">
+                        <label for="sales-order-client-name-input">Client Name</label>
+                        <input id="sales-order-client-name-input" type="text">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="sales-order-client-account-input">Client Account</label>
+                        <input id="sales-order-client-account-input" type="text">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="sales-order-client-email-input">Client Email</label>
+                        <input id="sales-order-client-email-input" type="email">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="sales-order-client-po-input">Client PO</label>
+                        <input id="sales-order-client-po-input" type="text">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="sales-order-mppo-input">MPPO</label>
+                        <input id="sales-order-mppo-input" type="text">
+                    </div>
+                </div>
+            </div>
+
+            <div class="project-modal-section">
+                <h4>Revenue Information Group</h4>
+
+                <div class="form-grid two-col">
+                    <div class="form-group">
+                        <label for="sales-order-ebs-subtotal-input">EBS SubTotal</label>
+                        <input id="sales-order-ebs-subtotal-input" type="number" step="0.01">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="sales-order-freight-charge-input">Freight Charge</label>
+                        <input id="sales-order-freight-charge-input" type="number" step="0.01">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="sales-order-other-revenue-input">Other Revenue</label>
+                        <input id="sales-order-other-revenue-input" type="number" step="0.01">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="sales-order-total-revenue-display">Total Revenue</label>
+                        <input id="sales-order-total-revenue-display" type="text" readonly>
+                    </div>
+                </div>
+            </div>
+
+            <div class="project-modal-section">
+                <h4>COGS Group</h4>
+
+                <div class="form-grid two-col">
+                    <div class="form-group">
+                        <label>Total Vendor PO Cost</label>
+                        <input id="sales-order-total-vendor-po-cost-display" type="text" readonly>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Total Freight Estimate</label>
+                        <input id="sales-order-total-freight-estimate-display" type="text" readonly>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Total Royalty</label>
+                        <input id="sales-order-total-royalty-display" type="text" readonly>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Total Rebate</label>
+                        <input id="sales-order-total-rebate-display" type="text" readonly>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Total Art Charge</label>
+                        <input id="sales-order-total-art-charge-display" type="text" readonly>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Total VAS Charge</label>
+                        <input id="sales-order-total-vas-charge-display" type="text" readonly>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Total Other Charge</label>
+                        <input id="sales-order-total-other-charge-display" type="text" readonly>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Total COGS</label>
+                        <input id="sales-order-total-cogs-display" type="text" readonly>
+                    </div>
+                </div>
+            </div>
+
+            <div class="project-modal-section">
+                <h4>Margin Information Group</h4>
+
+                <div class="form-grid two-col">
+                    <div class="form-group">
+                        <label>Gross Margin</label>
+                        <input id="sales-order-gross-margin-display" type="text" readonly>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Margin Pre Freight</label>
+                        <input id="sales-order-gm-pre-freight-display" type="text" readonly>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Margin With Freight</label>
+                        <input id="sales-order-gm-with-freight-display" type="text" readonly>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Starting Margin</label>
+                        <input id="sales-order-starting-margin-display" type="text" readonly>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Margin Difference</label>
+                        <input id="sales-order-margin-difference-display" type="text" readonly>
+                    </div>
+                </div>
+            </div>
+
+            <div class="project-modal-section">
+                <div class="project-section-header">
+                    <h4>Purchase Orders</h4>
+                    <button id="add-purchase-order-btn" type="button" class="btn-outline">
+                        <i class="fas fa-plus"></i> Add Purchase Order
+                    </button>
+                </div>
+
+                <div class="project-sales-orders-wrap">
+                    <table class="project-sales-orders-table">
+                        <thead>
+                            <tr>
+                                <th>Vendor PO</th>
+                                <th>Vendor</th>
+                                <th>Ship Date</th>
+                                <th>Status</th>
+                                <th>PO Cost</th>
+                                <th style="width:80px;">Edit</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sales-order-purchase-orders-body"></tbody>
+                    </table>
+
+                    <div id="sales-order-purchase-orders-empty" class="empty-text">No purchase orders yet.</div>
+                </div>
+                <div id="purchase-order-custom-fields-container"></div>
+            </div>
+        </div>
+
+        <div class="modal-footer project-modal-footer">
+            <button id="sales-order-notes-btn" class="btn-outline">Comments</button>
+            <button id="sales-order-attachment-btn" class="btn-outline">Attachment</button>
+            <button id="sales-order-history-btn" class="btn-outline">History</button>
+            <button id="sales-order-manual-activity-btn" class="btn-outline">Manual Activity</button>
+            <button id="delete-sales-order-btn" class="btn-danger" style="display:none;">Delete</button>
+            <button id="save-sales-order-btn" class="btn-primary">Save Sales Order</button>
+        </div>
+    </div>
+</div>
+
+<!-- PURCHASE ORDER MODAL -->
+<div id="purchase-order-modal" class="modal hidden">
+    <div class="modal-content purchase-order-modal-content">
+        <div class="modal-header">
+            <h3 id="purchase-order-modal-title">New Purchase Order</h3>
+            <button id="close-purchase-order-modal" class="modal-close-btn">✕</button>
+        </div>
+
+        <div class="modal-body project-modal-body">
+            <div class="project-modal-section">
+                <h4>Purchase Orders Group</h4>
+
+                <div class="form-grid two-col">
+                    <div class="form-group">
+                        <label for="purchase-order-vendor-po-input">Vendor PO</label>
+                        <input id="purchase-order-vendor-po-input" type="text">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="purchase-order-vendor-name-input">Vendor Name</label>
+                        <input id="purchase-order-vendor-name-input" type="text">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="purchase-order-item-descriptions-input">Item Descriptions</label>
+                        <input id="purchase-order-item-descriptions-input" type="text">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="purchase-order-po-type-input">PO Type</label>
+                        <select id="purchase-order-po-type-input">
+                            <option value="Blanks">Blanks</option>
+                            <option value="Decoration">Decoration</option>
+                            <option value="Vertical">Vertical</option>
+                            <option value="Sample Blanks">Sample Blanks</option>
+                            <option value="Sample Decoration">Sample Decoration</option>
+                            <option value="Sample Vertical">Sample Vertical</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="purchase-order-storage-input">Storage</label>
+                        <select id="purchase-order-storage-input">
+                            <option value="no" selected>No</option>
+                            <option value="yes">Yes</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="purchase-order-ship-date-input">Ship Date</label>
+                        <input id="purchase-order-ship-date-input" type="date">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="purchase-order-in-hands-date-input">In Hands Date</label>
+                        <input id="purchase-order-in-hands-date-input" type="date">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="purchase-order-po-status-input">PO Status</label>
+                        <select id="purchase-order-po-status-input">
+                            <option value="Pending Confirmation">Pending Confirmation</option>
+                            <option value="Pending Proof (Vendor)">Pending Proof (Vendor)</option>
+                            <option value="Pending Proof Approval (AM)">Pending Proof Approval (AM)</option>
+                            <option value="Pending Proof Approval (Client)">Pending Proof Approval (Client)</option>
+                            <option value="Pending Revised Proof (Vendor)">Pending Revised Proof (Vendor)</option>
+                            <option value="Pending Tracking">Pending Tracking</option>
+                            <option value="In Production">In Production</option>
+                            <option value="In Progress">In Progress</option>
+                            <option value="Shipped">Shipped</option>
+                            <option value="Delivered">Delivered</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="purchase-order-shipment-status-input">Shipment Status</label>
+                        <input id="purchase-order-shipment-status-input" type="text">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="purchase-order-shipment-notification-input">Shipment Notification</label>
+                        <select id="purchase-order-shipment-notification-input">
+                            <option value="no" selected>No</option>
+                            <option value="yes">Yes</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="purchase-order-shipping-method-input">Shipping Method</label>
+                        <input id="purchase-order-shipping-method-input" type="text">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="purchase-order-ship-to-address-input">Ship To Address</label>
+                        <input id="purchase-order-ship-to-address-input" type="text">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="purchase-order-tracking-numbers-input">Tracking Numbers</label>
+                        <textarea id="purchase-order-tracking-numbers-input" rows="4"></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="purchase-order-vendor-po-cost-input">Vendor PO Cost</label>
+                        <input id="purchase-order-vendor-po-cost-input" type="number" step="0.01">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="purchase-order-freight-estimate-input">Freight Estimate</label>
+                        <input id="purchase-order-freight-estimate-input" type="number" step="0.01">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="purchase-order-freight-marked-up-input">Freight Marked Up</label>
+                        <input id="purchase-order-freight-marked-up-input" type="number" step="0.01">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="purchase-order-royalty-input">Royalty</label>
+                        <input id="purchase-order-royalty-input" type="number" step="0.01">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="purchase-order-rebate-input">Rebate</label>
+                        <input id="purchase-order-rebate-input" type="number" step="0.01">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="purchase-order-art-charge-input">Art Charge</label>
+                        <input id="purchase-order-art-charge-input" type="number" step="0.01">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="purchase-order-vas-charge-input">VAS Charge</label>
+                        <input id="purchase-order-vas-charge-input" type="number" step="0.01">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="purchase-order-other-charge-input">Other Charge</label>
+                        <input id="purchase-order-other-charge-input" type="number" step="0.01">
+                    </div>
+                </div>
+                <div id="purchase-order-custom-fields-container"></div>
+            </div>
+        </div>
+
+        <div class="modal-footer project-modal-footer">
+            <button id="purchase-order-notes-btn" class="btn-outline">Comments</button>
+            <button id="purchase-order-attachment-btn" class="btn-outline">Attachment</button>
+            <button id="purchase-order-history-btn" class="btn-outline">History</button>
+            <button id="purchase-order-tracking-btn" class="btn-outline">Tracking</button>
+            <button id="purchase-order-address-btn" class="btn-outline">Address</button>
+            <button id="purchase-order-manual-activity-btn" class="btn-outline">Manual Activity</button>
+            <button id="delete-purchase-order-btn" class="btn-danger" style="display:none;">Delete</button>
+            <button id="save-purchase-order-btn" class="btn-primary">Save Purchase Order</button>
+        </div>
+    </div>
+</div>
+
+<!-- NOTES MODAL -->
+<div id="notes-list-modal" class="modal hidden">
+    <div class="modal-content manual-activity-modal-content">
+        <div class="modal-header">
+            <h3 id="notes-list-modal-title">Notes</h3>
+            <button id="close-notes-list-modal" class="modal-close-btn">✕</button>
+        </div>
+
+        <div class="modal-body">
+            <div class="form-group">
+                <label for="notes-list-textarea">Add Note</label>
+                <textarea id="notes-list-textarea" rows="5"></textarea>
+            </div>
+
+            <div class="modal-footer" style="padding:0 0 12px 0; border:none;">
+                <button id="save-note-item-btn" class="btn-primary">Save Note</button>
+            </div>
+
+            <div id="notes-list-items" class="project-activity-history"></div>
+        </div>
+    </div>
+</div>
+
+<!-- ATTACHMENTS MODAL -->
+<div id="attachments-modal" class="modal hidden">
+    <div class="modal-content manual-activity-modal-content">
+        <div class="modal-header">
+            <h3 id="attachments-modal-title">Attachments</h3>
+            <button id="close-attachments-modal" class="modal-close-btn">✕</button>
+        </div>
+
+<div class="modal-body">
+    <div class="attachments-group-box">
+        <div class="form-group">
+            <label for="attachments-file-input">Upload File</label>
+
+            <div class="attachment-upload-box">
+                <input
+                    id="attachments-file-input"
+                    class="attachment-file-input"
+                    type="file"
+                >
+
+                <button
+                    id="upload-attachment-btn"
+                    type="button"
+                    class="attachment-upload-btn"
+                    title="Upload"
+                >
+                    ⬆
+                </button>
+            </div>
+        </div>
+
+        <div id="attachments-list-items" class="attachments-list-scroll"></div>
+    </div>
+</div>
+    </div>
+</div>
+
+<!-- HISTORY MODAL -->
+<div id="history-list-modal" class="modal hidden">
+    <div class="modal-content manual-activity-modal-content">
+        <div class="modal-header">
+            <h3 id="history-list-modal-title">History</h3>
+            <button id="close-history-list-modal" class="modal-close-btn">✕</button>
+        </div>
+
+        <div class="modal-body">
+            <div id="history-list-items" class="project-activity-history"></div>
+        </div>
+    </div>
+</div>
+
+<!-- MANUAL ACTIVITY MODAL -->
+<div id="manual-activity-entry-modal" class="modal hidden">
+    <div class="modal-content manual-activity-modal-content">
+        <div class="modal-header">
+            <h3 id="manual-activity-entry-title">Manual Activity</h3>
+            <button id="close-manual-activity-entry-modal" class="modal-close-btn">✕</button>
+        </div>
+
+        <div class="modal-body">
+            <div class="form-group">
+                <label for="manual-activity-entry-textarea">Activity</label>
+                <textarea id="manual-activity-entry-textarea" rows="6"></textarea>
+            </div>
+        </div>
+
+        <div class="modal-footer">
+            <button id="save-manual-activity-entry-btn" class="btn-primary">Save Activity</button>
+        </div>
+    </div>
+</div>
+
+<!-- MANAGE PO COLUMNS MODAL -->
+<div id="po-columns-modal" class="modal hidden">
+    <div class="modal-content po-columns-modal-content">
+        <div class="modal-header">
+            <h3>Manage PO Columns</h3>
+            <button id="close-po-columns-modal" class="modal-close-btn">✕</button>
+        </div>
+
+        <div class="modal-body">
+            <div id="po-columns-options"></div>
+        </div>
+
+        <div class="modal-footer">
+            <button id="save-po-columns-btn" class="btn-primary">Apply</button>
+        </div>
+    </div>
+</div>
+
+<div id="manual-activity-modal" class="modal hidden">
+    <div class="modal-content po-columns-modal-content">
+        <div class="modal-header">
+            <h3>Manual Activity Log</h3>
+            <button id="close-manual-activity-modal" class="modal-close-btn">✕</button>
+        </div>
+
+        <div class="modal-body">
+            <div class="form-group">
+                <label for="manual-activity-input">Activity Note</label>
+                <textarea id="manual-activity-input" rows="6" placeholder="Enter activity note"></textarea>
+            </div>
+        </div>
+
+        <div class="modal-footer">
+            <button id="save-manual-activity-btn" class="btn-primary">Save Activity</button>
+        </div>
+    </div>
+</div>
+
+
+
+<div id="task-modal" class="modal hidden">
+    <div class="modal-content task-modal-content">
+        <div class="modal-header">
+            <h3 id="task-modal-title">New Task</h3>
+            <button id="close-task-modal" class="modal-close-btn">✕</button>
+        </div>
+
+        <div class="modal-body">
+            <div class="form-group">
+                <label for="task-name-input">Task Name</label>
+                <input id="task-name-input" type="text" placeholder="Enter task name">
+            </div>
+
+            <div class="form-group">
+                <label for="task-due-date-input">Due Date</label>
+                <input id="task-due-date-input" type="date">
+            </div>
+
+            <div class="form-group">
+                <label for="task-priority-input">Priority</label>
+                <select id="task-priority-input">
+                    <option value="high">High</option>
+                    <option value="mid">Mid</option>
+                    <option value="low">Low</option>
+                </select>
+            </div>
+
+        <div class="form-group" style="display:none;">
+    <label for="task-link-level-input">Link Type</label>
+    <select id="task-link-level-input">
+        <option value="">None</option>
+        <option value="project">Project</option>
+        <option value="so">Sales Order</option>
+        <option value="po">Purchase Order</option>
+    </select>
+</div>
+
+<div class="form-group">
+    <label for="task-link-entity-input">Search Record</label>
+    <select id="task-link-entity-input" style="display:none;">
+        <option value="">Select item</option>
+    </select>
+    <input id="task-link-search-input" type="text" placeholder="Search project, sales order, purchase order">
+    <div id="task-link-search-results" class="search-results-box"></div>
+    <div id="task-selected-linked-wrap" class="linked-record-preview"></div>
+</div>
+
+            <div class="form-group">
+                <label for="task-notes-input">Notes</label>
+                <textarea id="task-notes-input" rows="5" placeholder="Enter notes"></textarea>
+            </div>
+        </div>
+
+        <div class="modal-footer task-modal-footer">
+            <button id="delete-task-btn" class="btn-danger" style="display:none;">Delete</button>
+            <button id="save-task-btn" class="btn-primary">Save Task</button>
+        </div>
+    </div>
+</div>
+
+<div id="delete-folder-modal" class="modal hidden">
+    <div class="modal-content delete-modal-content">
+        <div class="modal-header">
+            <h3>Delete Folder</h3>
+            <button id="close-delete-folder-modal" class="modal-close-btn">✕</button>
+        </div>
+
+        <div class="modal-body">
+            <p id="delete-folder-message">Are you sure you want to delete this folder?</p>
+        </div>
+
+        <div class="modal-footer delete-modal-footer">
+            <button id="cancel-delete-folder-btn" class="btn-outline">Cancel</button>
+            <button id="confirm-delete-folder-btn" class="btn-danger">Delete</button>
+        </div>
+    </div>
+</div>
+
+
+<div id="note-modal" class="modal hidden">
+    <div class="modal-content note-modal-content">
+        <div class="modal-header">
+            <h3 id="note-modal-title">New Note</h3>
+            <button id="close-note-modal" class="modal-close-btn">✕</button>
+        </div>
+
+        <div class="modal-body">
+            <div class="form-group">
+                <label for="note-body-input">Note</label>
+                <textarea id="note-body-input" rows="8" placeholder="Write your note here..."></textarea>
+            </div>
+
+            <div class="form-group">
+                <label>Color</label>
+                <div class="note-color-picker">
+                    <button type="button" class="note-color-option active" data-color="yellow"></button>
+                    <button type="button" class="note-color-option" data-color="blue"></button>
+                    <button type="button" class="note-color-option" data-color="green"></button>
+                    <button type="button" class="note-color-option" data-color="pink"></button>
+                    <button type="button" class="note-color-option" data-color="purple"></button>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal-footer note-modal-footer">
+            <button id="delete-note-btn" class="btn-outline" style="display:none;">Delete</button>
+            <button id="save-note-btn" class="btn-primary">Save Note</button>
+        </div>
+    </div>
+</div>
+
+<div id="notes-list-modal" class="modal hidden">
+    <div class="modal-content manual-activity-modal-content">
+        <div class="modal-header">
+            <h3 id="notes-list-modal-title">Notes</h3>
+            <button id="close-notes-list-modal" class="modal-close-btn">✕</button>
+        </div>
+
+        <div class="modal-body">
+            <div class="form-group">
+                <label for="notes-list-textarea">Add Note</label>
+                <textarea id="notes-list-textarea" rows="5"></textarea>
+            </div>
+
+            <div class="modal-footer" style="padding:0 0 12px 0; border:none;">
+                <button id="save-note-item-btn" class="btn-primary">Save Note</button>
+            </div>
+
+            <div id="notes-list-items" class="project-activity-history"></div>
+        </div>
+    </div>
+</div>
+
+<div id="history-list-modal" class="modal hidden">
+    <div class="modal-content manual-activity-modal-content">
+        <div class="modal-header">
+            <h3 id="history-list-modal-title">History</h3>
+            <button id="close-history-list-modal" class="modal-close-btn">✕</button>
+        </div>
+
+        <div class="modal-body">
+            <div id="history-list-items" class="project-activity-history"></div>
+        </div>
+    </div>
+</div>
+
+<div id="history-list-modal" class="modal hidden">
+    <div class="modal-content manual-activity-modal-content">
+        <div class="modal-header">
+            <h3 id="history-list-modal-title">History</h3>
+            <button id="close-history-list-modal" class="modal-close-btn">✕</button>
+        </div>
+
+        <div class="modal-body">
+            <div id="history-list-items" class="project-activity-history"></div>
+        </div>
+    </div>
+</div>
+
+<div id="notes-list-modal" class="modal hidden">
+    <div class="modal-content manual-activity-modal-content">
+        <div class="modal-header">
+            <h3 id="notes-list-modal-title">Notes</h3>
+            <button id="close-notes-list-modal" class="modal-close-btn">✕</button>
+        </div>
+
+        <div class="modal-body">
+            <div class="form-group">
+                <label for="notes-list-textarea">Add Note</label>
+                <textarea id="notes-list-textarea" rows="5"></textarea>
+            </div>
+
+            <div class="modal-footer" style="padding:0 0 12px 0; border:none;">
+                <button id="save-note-item-btn" class="btn-primary">Save Note</button>
+            </div>
+
+            <div id="notes-list-items" class="project-activity-history"></div>
+        </div>
+    </div>
+</div>
+
+<div id="folder-modal" class="modal hidden">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 id="folder-modal-title">Create Folder</h3>
+            <button id="close-folder-modal">✕</button>
+        </div>
+
+        <div class="modal-body">
+            <div class="form-group">
+                <label>Folder Name</label>
+                <input id="folder-name-input" type="text">
+            </div>
+
+            <div class="form-group">
+                <label>Description</label>
+                <textarea id="folder-description-input"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label>Folder Color</label>
+                <input id="folder-color-input" type="color" value="#3b82f6">
+            </div>
+
+            <div class="form-group">
+                <label>Content</label>
+                <input id="folder-search" type="text" placeholder="Search projects...">
+                <div id="search-results"></div>
+            </div>
+
+            <div class="form-group">
+                <label>Selected Content</label>
+                <ul id="selected-folder-items"></ul>
+            </div>
+
+        </div>
+
+        <div class="modal-footer">
+        <button id="save-folder-btn" class="btn-primary">Save Folder</button>
+        </div>
+    </div>
+</div>
+
+
+<!-- ======================= HOME MODALS ======================= -->
+<div id="home-reminder-modal" class="modal hidden">
+    <div class="modal-content home-modal-content">
+        <div class="modal-header">
+            <h3 id="home-reminder-modal-title">Add Reminder</h3>
+            <button id="home-close-reminder-modal-btn" class="modal-close-btn">✕</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label for="home-reminder-name-input">Item Name</label>
+                <input id="home-reminder-name-input" type="text" placeholder="Enter reminder name">
+            </div>
+            <div class="form-group">
+                <label for="home-reminder-datetime-input">Date and Time</label>
+                <input id="home-reminder-datetime-input" type="datetime-local">
+            </div>
+            <div class="form-group">
+                <label for="home-reminder-description-input">Description</label>
+                <textarea id="home-reminder-description-input" rows="5" placeholder="Enter reminder details"></textarea>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button id="home-save-reminder-btn" class="btn-primary">Add</button>
+        </div>
+    </div>
+</div>
+
+<div id="home-reminder-view-modal" class="modal hidden">
+    <div class="modal-content home-modal-content home-view-modal-content">
+        <div class="modal-header">
+            <h3>Reminder</h3>
+            <button id="home-close-reminder-view-modal-btn" class="modal-close-btn">✕</button>
+        </div>
+        <div class="modal-body">
+            <div class="home-detail-stack">
+                <div>
+                    <div class="home-detail-label">Item Name</div>
+                    <div id="home-reminder-view-name" class="home-detail-title">-</div>
+                </div>
+                <div>
+                    <div class="home-detail-label">Description</div>
+                    <div id="home-reminder-view-description" class="home-detail-text">-</div>
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer home-detail-footer-actions">
+            <button id="home-reminder-view-edit-btn" class="home-action-btn home-action-btn-wide" type="button" title="Edit Reminder"><i class="fas fa-pen"></i></button>
+            <button id="home-reminder-view-delete-btn" class="home-action-btn home-action-btn-wide" type="button" title="Delete Reminder"><i class="fas fa-trash"></i></button>
+        </div>
+    </div>
+</div>
+
+<div id="home-link-modal" class="modal hidden">
+    <div class="modal-content home-modal-content">
+        <div class="modal-header">
+            <h3 id="home-link-modal-title">Add Important Link</h3>
+            <button id="home-close-link-modal-btn" class="modal-close-btn">✕</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label for="home-link-name-input">Name</label>
+                <input id="home-link-name-input" type="text" placeholder="Enter link name">
+            </div>
+            <div class="form-group">
+                <label for="home-link-url-input">URL</label>
+                <input id="home-link-url-input" type="url" placeholder="https://example.com">
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button id="home-save-link-btn" class="btn-primary">Add</button>
+        </div>
+    </div>
+</div>
+
+<div id="home-guideline-modal" class="modal hidden">
+    <div class="modal-content home-modal-content home-guideline-modal-content">
+        <div class="modal-header">
+            <h3 id="home-guideline-modal-title">Add Guideline</h3>
+            <button id="home-close-guideline-modal-btn" class="modal-close-btn">✕</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label for="home-guideline-name-input">Guideline Name</label>
+                <input id="home-guideline-name-input" type="text" placeholder="Enter guideline name">
+            </div>
+            <div class="form-group">
+                <label for="home-guideline-description-input">Guideline</label>
+                <textarea id="home-guideline-description-input" rows="7" placeholder="Enter guideline details"></textarea>
+            </div>
+            <div class="form-group">
+                <div class="home-inline-header">
+                    <label>Links</label>
+                    <button id="home-add-guideline-link-row-btn" class="home-inline-add-btn" type="button"><i class="fas fa-plus"></i> Add Link</button>
+                </div>
+                <div id="home-guideline-link-rows" class="home-guideline-link-rows"></div>
+            </div>
+            <div class="form-group">
+                <div class="home-inline-header">
+                    <label>Attachments</label>
+                    <div class="home-guideline-attachment-actions">
+                        <input id="home-guideline-attachment-input" type="file" class="hidden">
+                        <button id="home-guideline-attachment-btn" class="home-icon-action home-icon-action-sm" type="button" title="Add Attachment"><i class="fas fa-paperclip"></i></button>
+                    </div>
+                </div>
+                <div id="home-guideline-attachments-list" class="home-inline-list"></div>
+            </div>
+        </div>
+        <div class="modal-footer home-guideline-footer">
+            <button id="home-delete-guideline-btn" class="btn-danger hidden" type="button">Delete</button>
+            <button id="home-save-guideline-btn" class="btn-primary" type="button">Add</button>
+        </div>
+    </div>
+</div>
+
+<div id="home-guideline-view-modal" class="modal hidden">
+    <div class="modal-content home-modal-content home-guideline-view-modal-content">
+        <div class="modal-header">
+            <h3>Guideline</h3>
+            <button id="home-close-guideline-view-modal-btn" class="modal-close-btn">✕</button>
+        </div>
+        <div class="modal-body">
+            <div class="home-detail-stack">
+                <div>
+                    <div class="home-detail-label">Name</div>
+                    <div id="home-guideline-view-name" class="home-detail-title">-</div>
+                </div>
+                <div>
+                    <div class="home-detail-label">Guideline Description</div>
+                    <div id="home-guideline-view-description" class="home-detail-text">-</div>
+                </div>
+                <div>
+                    <div class="home-detail-label">Attachments</div>
+                    <div id="home-guideline-view-attachments" class="home-inline-list"></div>
+                </div>
+                <div>
+                    <div class="home-detail-label">Links</div>
+                    <div id="home-guideline-view-links" class="home-inline-list"></div>
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer home-detail-footer-actions">
+            <button id="home-guideline-view-edit-btn" class="home-action-btn home-action-btn-wide" type="button" title="Edit Guideline"><i class="fas fa-pen"></i></button>
+            <button id="home-guideline-view-delete-btn" class="home-action-btn home-action-btn-wide" type="button" title="Delete Guideline"><i class="fas fa-trash"></i></button>
+        </div>
+    </div>
+</div>
+
+
+<div id="top-osla-modal" class="modal hidden">
+    <div class="modal-content topbar-modal-content">
+        <div class="modal-header">
+            <h3>OSLA Sales Orders</h3>
+            <button id="top-close-osla-modal-btn" class="modal-close-btn">✕</button>
+        </div>
+        <div class="modal-body">
+            <p id="top-osla-summary" class="topbar-modal-subtitle">No OSLA sales orders.</p>
+            <div id="top-osla-list" class="topbar-alert-list"></div>
+        </div>
+    </div>
+</div>
+
+<div id="top-alerts-modal" class="modal hidden">
+    <div class="modal-content topbar-modal-content">
+        <div class="modal-header">
+            <h3>Notification Center</h3>
+            <button id="top-close-alerts-modal-btn" class="modal-close-btn">✕</button>
+        </div>
+        <div class="modal-body">
+            <p id="top-alerts-summary" class="topbar-modal-subtitle">Everything is clear.</p>
+            <div id="top-alerts-list" class="topbar-alert-list"></div>
+        </div>
+    </div>
+</div>
+
+
+
+
+<div id="settings-modal" class="modal hidden">
+    <div class="modal-content settings-modal-content">
+        <div class="modal-header">
+            <h3>Settings</h3>
+            <button id="close-settings-modal-btn" class="modal-close-btn">✕</button>
+        </div>
+        <div class="modal-body settings-modal-body">
+            <section class="settings-section">
+                <div class="settings-section-head">
+                    <div>
+                        <h4>Theme Color</h4>
+                        <p>Choose a soft pastel accent for the app.</p>
+                    </div>
+                </div>
+                <div id="settings-theme-palette" class="settings-theme-palette"></div>
+            </section>
+
+            <section class="settings-section">
+                <div class="settings-section-head">
+                    <div>
+                        <h4>Custom Dropdown Options</h4>
+                        <p>Add, revise, remove, and reorder options used in project, sales order, and purchase order forms.</p>
+                    </div>
+                </div>
+                <div id="settings-option-groups" class="settings-option-groups"></div>
+            </section>
+
+            <section class="settings-section">
+                <div class="settings-section-head">
+                    <div>
+                        <h4>Field Controls &amp; Custom Details</h4>
+                        <p>Manage standard field names first, then add extra fields for Project, Sales Order, and Purchase Order.</p>
+                    </div>
+                </div>
+                <div class="settings-custom-scope-block">
+                    <h5>Project</h5>
+                    <div id="settings-project-fields"></div>
+                </div>
+                <div class="settings-custom-scope-block">
+                    <h5>Sales Order</h5>
+                    <div id="settings-sales-order-fields"></div>
+                </div>
+                <div class="settings-custom-scope-block">
+                    <h5>Purchase Order</h5>
+                    <div id="settings-purchase-order-fields"></div>
+                </div>
+            </section>
+
+            <section class="settings-section">
+                <div class="settings-section-head">
+                    <div>
+                        <h4>Report Calculations</h4>
+                        <p>Control how revenue, freight, and account trend calculations behave in Reports View.</p>
+                    </div>
+                </div>
+                <div id="settings-calculation-controls"></div>
+            </section>
+        </div>
+        <div class="modal-footer">
+            <button id="settings-reset-btn" class="btn-outline" type="button">Reset Defaults</button>
+            <button id="settings-save-btn" class="btn-primary" type="button">Save Settings</button>
+        </div>
+    </div>
+</div>
+
+
+
+<div id="sales-order-print-modal" class="modal hidden">
+    <div class="modal-content sales-order-print-modal-content">
+        <div class="modal-header">
+            <h3>Print Sales Order</h3>
+            <button id="close-sales-order-print-modal" class="modal-close-btn">✕</button>
+        </div>
+        <div class="modal-body sales-order-print-modal-body">
+            <div class="sales-order-print-picker">
+                <div class="form-group">
+                    <label for="sales-order-print-search-input">Find Sales Order</label>
+                    <input id="sales-order-print-search-input" type="text" placeholder="Search SO #, client, account, opportunity...">
+                </div>
+                <div id="sales-order-print-list" class="sales-order-print-list">
+                    <div class="empty-text">No sales orders found.</div>
+                </div>
+            </div>
+            <div class="sales-order-print-preview-wrap">
+                <div class="sales-order-print-preview-head">
+                    <strong>Preview</strong>
+                    <span id="sales-order-print-preview-caption" class="topbar-modal-subtitle">Select a sales order to print.</span>
+                </div>
+                <div id="sales-order-print-preview" class="sales-order-print-preview">
+                    <div class="empty-text">Select a sales order from the left.</div>
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button id="print-selected-sales-order-btn" class="btn-primary" type="button" disabled>Print</button>
+        </div>
+    </div>
+</div>
+
+<div id="project-print-modal" class="modal hidden">
+    <div class="modal-content sales-order-print-modal-content">
+        <div class="modal-header">
+            <h3>Print Project</h3>
+            <button id="close-project-print-modal" class="modal-close-btn">✕</button>
+        </div>
+        <div class="modal-body sales-order-print-modal-body">
+            <div class="sales-order-print-picker">
+                <div class="form-group">
+                    <label for="project-print-search-input">Find Project</label>
+                    <input id="project-print-search-input" type="text" placeholder="Search project ID, opportunity, client, account...">
+                </div>
+                <div id="project-print-list" class="sales-order-print-list">
+                    <div class="empty-text">No projects found.</div>
+                </div>
+            </div>
+            <div class="sales-order-print-preview-wrap">
+                <div class="sales-order-print-preview-head">
+                    <strong>Preview</strong>
+                    <span id="project-print-preview-caption" class="topbar-modal-subtitle">Select a project to print.</span>
+                </div>
+                <div id="project-print-preview" class="sales-order-print-preview">
+                    <div class="empty-text">Select a project from the left.</div>
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button id="print-selected-project-btn" class="btn-primary" type="button" disabled>Print Project</button>
+        </div>
+    </div>
+</div>
+
+<div id="user-profile-modal" class="modal hidden">
+    <div class="modal-content manual-activity-modal-content">
+        <div class="modal-header">
+            <h3>User Profile</h3>
+            <button id="close-user-profile-modal-btn" class="modal-close-btn">✕</button>
+        </div>
+        <div class="modal-body">
+            <p id="user-profile-state-text" class="topbar-modal-subtitle">Logged in.</p>
+            <div class="form-group">
+                <label for="user-profile-name-input">Display Name</label>
+                <input id="user-profile-name-input" type="text" placeholder="Enter your name">
+            </div>
+            <div class="form-group">
+                <label for="user-profile-email-input">Email</label>
+                <input id="user-profile-email-input" type="email" placeholder="Enter your email">
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button id="logout-user-profile-btn" class="btn-outline" type="button">Logout</button>
+            <button id="save-user-profile-btn" class="btn-primary" type="button">Save Profile</button>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="apps/user/user.js"></script>
+<script src="apps/cloud/cloudSync.js"></script>
+<script src="apps/settings/settings.js"></script>
+<script src="apps/navigation.js"></script>
+<script src="apps/calendar/calendar.js"></script>
+<script src="apps/folders/foldersData.js"></script>
+<script src="apps/folders/foldersView.js"></script>
+<script src="apps/notes/notesData.js"></script>
+<script src="apps/notes/notesView.js"></script>
+<script src="apps/tasks/tasksData.js"></script>
+<script src="apps/tasks/tasksView.js"></script>
+<script src="apps/projects/projectsData.js"></script>
+<script src="apps/projects/projectsCRUD.js"></script>
+<script src="apps/home/homeView.js"></script>
+<script src="apps/topbar/topbarView.js"></script>
+<script src="apps/dataTransfer/dataTransfer.js"></script>
+<script src="apps/reports/reportsView.js"></script>
+</body>
+</html>
