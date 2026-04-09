@@ -116,16 +116,53 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function parseLocalDate(value) {
-        if (!value) return null;
-        if (value.includes("T")) {
+        if (value == null || value === "") return null;
+
+        if (value instanceof Date) {
+            return Number.isNaN(value.getTime()) ? null : new Date(value.getTime());
+        }
+
+        if (typeof value === "number" && Number.isFinite(value)) {
+            if (value > 20000 && value < 80000) {
+                const excelEpoch = new Date(Date.UTC(1899, 11, 30));
+                const dt = new Date(excelEpoch.getTime() + (value * 86400000));
+                return Number.isNaN(dt.getTime()) ? null : dt;
+            }
             const dt = new Date(value);
             return Number.isNaN(dt.getTime()) ? null : dt;
         }
 
-        const [year, month, day] = String(value).split("-").map(Number);
-        if (!year || !month || !day) return null;
-        const date = new Date(year, month - 1, day);
-        return Number.isNaN(date.getTime()) ? null : date;
+        const raw = String(value).trim();
+        if (!raw) return null;
+
+        if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+            const [year, month, day] = raw.split("-").map(Number);
+            const dt = new Date(year, month - 1, day);
+            return Number.isNaN(dt.getTime()) ? null : dt;
+        }
+
+        if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(raw)) {
+            const [month, day, year] = raw.split("/").map(Number);
+            const dt = new Date(year, month - 1, day);
+            return Number.isNaN(dt.getTime()) ? null : dt;
+        }
+
+        const dt = new Date(raw);
+        return Number.isNaN(dt.getTime()) ? null : dt;
+    }
+
+
+    function showHomePopup(title, message) {
+        const modal = document.getElementById('import-status-modal');
+        const titleNode = document.getElementById('import-status-modal-title');
+        const bodyNode = document.getElementById('import-status-modal-message');
+        if (modal && titleNode && bodyNode) {
+            titleNode.textContent = title || 'Reminder';
+            bodyNode.textContent = message || '';
+            modal.classList.remove('hidden');
+            return;
+        }
+        window.alert(`${title || 'Reminder'}\n${message || ''}`);
     }
 
     function normalizeUrl(url) {
@@ -358,13 +395,13 @@ document.addEventListener("DOMContentLoaded", () => {
         const description = reminderDescriptionInput.value.trim();
 
         if (!name) {
-            window.alert("Please enter the reminder item name.");
+            showHomePopup("Reminder", "Please enter the reminder item name.");
             reminderNameInput.focus();
             return;
         }
 
         if (!dateTime) {
-            window.alert("Please select the reminder date and time.");
+            showHomePopup("Reminder", "Please select the reminder date and time.");
             reminderDatetimeInput.focus();
             return;
         }
@@ -431,8 +468,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if ("Notification" in window && Notification.permission === "granted") {
             new Notification(title, { body });
         } else {
-            window.alert(`${title}
-${body}`);
+            showHomePopup(title, body);
         }
 
         reminders[index].notifiedAt = new Date().toISOString();
@@ -586,25 +622,84 @@ ${body}`);
     // Project and order extraction
     // ------------------------------
     function getProjects() {
-        if (typeof ProjectsDB === "undefined" || typeof ProjectsDB.getProjects !== "function") return [];
-        return ProjectsDB.getProjects();
+        try {
+            if (typeof ProjectsDB !== "undefined" && typeof ProjectsDB.getProjects === "function") {
+                const dbRows = ProjectsDB.getProjects();
+                if (Array.isArray(dbRows)) return dbRows;
+            }
+        } catch (error) {}
+
+        try {
+            const rawRows = JSON.parse(localStorage.getItem("pm_projects_v5") || "[]");
+            return Array.isArray(rawRows) ? rawRows : [];
+        } catch (error) {
+            return [];
+        }
+    }
+
+    function getSalesOrdersForProject(project) {
+        if (!project || typeof project !== "object") return [];
+        const candidates = [
+            project.salesOrders,
+            project.salesorders,
+            project.sales_orders
+        ];
+        for (const value of candidates) {
+            if (Array.isArray(value)) return value;
+        }
+        return [];
+    }
+
+    function getPurchaseOrdersForSalesOrder(so) {
+        if (!so || typeof so !== "object") return [];
+        const candidates = [
+            so.purchaseOrders,
+            so.purchaseorders,
+            so.purchase_orders
+        ];
+        for (const value of candidates) {
+            if (Array.isArray(value)) return value;
+        }
+        return [];
+    }
+
+    function firstNonEmpty(...values) {
+        for (const value of values) {
+            if (value === 0 || value === false) return value;
+            if (value == null) continue;
+            const text = String(value).trim();
+            if (text) return value;
+        }
+        return "";
+    }
+
+    function normalizeStatusKey(value) {
+        return String(value ?? "")
+            .normalize("NFKC")
+            .replace(/[\u00A0\s]+/g, " ")
+            .trim()
+            .toLowerCase();
+    }
+
+    function compactStatusKey(value) {
+        return normalizeStatusKey(value).replace(/[^a-z0-9]+/g, "");
     }
 
     function flattenPurchaseOrders() {
         const rows = [];
         getProjects().forEach(project => {
-            (project.salesOrders || []).forEach(so => {
-                (so.purchaseOrders || []).forEach(po => {
+            getSalesOrdersForProject(project).forEach(so => {
+                getPurchaseOrdersForSalesOrder(so).forEach(po => {
                     rows.push({
-                        projectId: project.projectId || "",
-                        opportunityName: project.opportunityName || "",
-                        soId: so.soId || "",
-                        soNumber: so.soNumber || so.soId || "",
-                        poId: po.poId || "",
-                        vendorPO: po.vendorPO || po.poId || "",
-                        vendorName: po.vendorName || "",
-                        shipDate: po.shipDate || "",
-                        poStatus: po.poStatus || ""
+                        projectId: firstNonEmpty(project.projectId, project.id, project.projectID),
+                        opportunityName: firstNonEmpty(project.opportunityName, project.projectName, project.name),
+                        soId: firstNonEmpty(so.soId, so.id, so.soID),
+                        soNumber: firstNonEmpty(so.soNumber, so.salesOrderNumber, so.orderNumber, so.soId, so.id),
+                        poId: firstNonEmpty(po.poId, po.id, po.poID),
+                        vendorPO: firstNonEmpty(po.vendorPO, po.vendorPo, po.poNumber, po.poId, po.id),
+                        vendorName: firstNonEmpty(po.vendorName, po.vendor, po.supplierName),
+                        shipDate: firstNonEmpty(po.shipDate, po.shipdate, po.targetShipDate),
+                        poStatus: firstNonEmpty(po.poStatus, po.status, po.purchaseOrderStatus)
                     });
                 });
             });
@@ -615,20 +710,58 @@ ${body}`);
     function flattenSalesOrders() {
         const rows = [];
         getProjects().forEach(project => {
-            (project.salesOrders || []).forEach(so => {
+            getSalesOrdersForProject(project).forEach(so => {
+                const ebsShipDate = firstNonEmpty(
+                    so.ebsShipDate,
+                    so["EBS Ship Date"],
+                    so.ebsdate,
+                    so.shipDate,
+                    so.targetShipDate
+                );
+
+                const orderStatus = firstNonEmpty(
+                    so.orderStatus,
+                    so["SO Status"],
+                    so.status,
+                    so.salesOrderStatus,
+                    so.soStatus,
+                    so.salesorderstatus
+                );
+
+                const invoiceDate = firstNonEmpty(
+                    so.invoiceDate,
+                    so["SO Invoice Date"],
+                    so.invoicedDate
+                );
+
+                const invoiceNumber = firstNonEmpty(
+                    so.invoiceNumber,
+                    so["SO Invoice Number"],
+                    so.invoiceNo,
+                    so["invoice#"]
+                );
+
+                let sla = firstNonEmpty(
+                    so.sla,
+                    so.SLA,
+                    so["SO SLA"]
+                );
+
+                if (!sla && typeof ProjectsDB !== "undefined" && typeof ProjectsDB.getSalesOrderSlaLabel === "function") {
+                    sla = ProjectsDB.getSalesOrderSlaLabel(ebsShipDate || "");
+                }
+
                 rows.push({
-                    projectId: project.projectId || "",
-                    opportunityName: project.opportunityName || "",
-                    soId: so.soId || "",
-                    soNumber: so.soNumber || so.soId || "",
-                    clientName: so.clientName || "",
-                    ebsShipDate: so.ebsShipDate || "",
-                    orderStatus: so.orderStatus || "",
-                    invoiceDate: so.invoiceDate || "",
-                    invoiceNumber: so.invoiceNumber || "",
-                    sla: so.sla || (typeof ProjectsDB !== "undefined" && ProjectsDB.getSalesOrderSlaLabel
-                        ? ProjectsDB.getSalesOrderSlaLabel(so.ebsShipDate || "")
-                        : "No EBS Date")
+                    projectId: firstNonEmpty(project.projectId, project.id, project.projectID),
+                    opportunityName: firstNonEmpty(project.opportunityName, project.projectName, project.name),
+                    soId: firstNonEmpty(so.soId, so.id, so.soID),
+                    soNumber: firstNonEmpty(so.soNumber, so.salesOrderNumber, so.orderNumber, so.soId, so.id),
+                    clientName: firstNonEmpty(so.clientName, so.customerName, so.client),
+                    ebsShipDate,
+                    orderStatus,
+                    invoiceDate,
+                    invoiceNumber,
+                    sla
                 });
             });
         });
@@ -644,31 +777,57 @@ ${body}`);
     function getSlaRiskSalesOrders() {
         const today = new Date();
         today.setHours(0, 0, 0, 0);
-        const tomorrow = new Date(today);
-        tomorrow.setDate(today.getDate() + 1);
 
         return flattenSalesOrders()
-            .filter(so => {
-                const ebsDate = parseLocalDate(so.ebsShipDate);
-                if (!ebsDate) return false;
-                ebsDate.setHours(0, 0, 0, 0);
-                return ebsDate.getTime() <= tomorrow.getTime();
-            })
             .map(so => {
                 const ebsDate = parseLocalDate(so.ebsShipDate);
-                ebsDate?.setHours(0, 0, 0, 0);
-                const status = ebsDate && ebsDate.getTime() < today.getTime()
-                    ? { label: so.sla || "Out of SLA", tone: "danger" }
-                    : { label: "Due Tomorrow", tone: "warning" };
-                return { ...so, status };
+                if (!ebsDate) return null;
+                ebsDate.setHours(0, 0, 0, 0);
+
+                if (ebsDate.getTime() >= today.getTime()) return null;
+
+                let label = String(so.sla || "").trim();
+                if (!/^osla\s+\d+/i.test(label)) {
+                    const diffDays = Math.floor((today.getTime() - ebsDate.getTime()) / 86400000);
+                    label = `OSLA ${diffDays} ${diffDays === 1 ? "Day" : "Days"}`;
+                }
+
+                return {
+                    ...so,
+                    status: { label, tone: "danger" }
+                };
             })
-            .sort((a, b) => new Date(a.ebsShipDate || "9999-12-31") - new Date(b.ebsShipDate || "9999-12-31"));
+            .filter(Boolean)
+            .sort((a, b) => {
+                const aDate = parseLocalDate(a.ebsShipDate);
+                const bDate = parseLocalDate(b.ebsShipDate);
+                return (aDate ? aDate.getTime() : Number.MAX_SAFE_INTEGER) - (bDate ? bDate.getTime() : Number.MAX_SAFE_INTEGER);
+            });
     }
 
     function getInvoicingSalesOrders() {
+        const invoicingStatuses = new Set([
+            "preparinginvoicepacket",
+            "pendinginvoiceapproval",
+            "forreleasing"
+        ]);
+
         return flattenSalesOrders()
-            .filter(so => /invoice|invoicing/i.test(String(so.orderStatus || "")))
-            .sort((a, b) => new Date(a.invoiceDate || a.ebsShipDate || "9999-12-31") - new Date(b.invoiceDate || b.ebsShipDate || "9999-12-31"));
+            .filter(so => {
+                const rawStatus = String(so.orderStatus || "");
+                const key = compactStatusKey(rawStatus);
+                const loose = normalizeStatusKey(rawStatus);
+
+                return invoicingStatuses.has(key)
+                    || loose === "preparing invoice packet"
+                    || loose === "pending invoice approval"
+                    || loose === "for releasing";
+            })
+            .sort((a, b) => {
+                const aDate = parseLocalDate(a.invoiceDate) || parseLocalDate(a.ebsShipDate);
+                const bDate = parseLocalDate(b.invoiceDate) || parseLocalDate(b.ebsShipDate);
+                return (aDate ? aDate.getTime() : Number.MAX_SAFE_INTEGER) - (bDate ? bDate.getTime() : Number.MAX_SAFE_INTEGER);
+            });
     }
 
     function renderPendingPurchaseOrders() {
@@ -781,21 +940,18 @@ ${body}`);
     pendingPoList.addEventListener("click", event => {
         const button = event.target.closest("[data-action='open-po']");
         if (!button) return;
-        setViewActive("projects-view");
         window.openProjectPurchaseOrderFromCalendar?.(button.dataset.projectId, button.dataset.soId, button.dataset.poId);
     });
 
     slaRiskList.addEventListener("click", event => {
         const button = event.target.closest("[data-action='open-so']");
         if (!button) return;
-        setViewActive("projects-view");
         window.openProjectSalesOrderFromCalendar?.(button.dataset.projectId, button.dataset.soId);
     });
 
     invoicingList.addEventListener("click", event => {
         const button = event.target.closest("[data-action='open-invoice-so']");
         if (!button) return;
-        setViewActive("projects-view");
         window.openProjectSalesOrderFromCalendar?.(button.dataset.projectId, button.dataset.soId);
     });
 
@@ -894,6 +1050,23 @@ ${body}`);
         }
     });
 
+    document.addEventListener("pm:projects-changed", () => window.setTimeout(renderDashboard, 0));
+    document.addEventListener("pm:home-data-changed", () => window.setTimeout(renderDashboard, 0));
+    window.addEventListener("focus", renderDashboard);
+    document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") renderDashboard();
+    });
+
+    let homeRefreshTicker = null;
+    function startHomeRefreshTicker() {
+        if (homeRefreshTicker) window.clearInterval(homeRefreshTicker);
+        homeRefreshTicker = window.setInterval(() => {
+            if (document.getElementById("home-view")?.classList.contains("active")) {
+                renderDashboard();
+            }
+        }, 3000);
+    }
+
     window.refreshHomeDashboard = renderDashboard;
     window.openHomeReminderById = function(reminderId) {
         const reminder = getReminders().find(item => item.id === reminderId);
@@ -905,4 +1078,5 @@ ${body}`);
     // Initial render
     renderDashboard();
     scheduleReminderChecks();
+    startHomeRefreshTicker();
 });

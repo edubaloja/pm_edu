@@ -375,6 +375,23 @@ let draftSalesOrderPurchaseOrders = [];
         return bucket;
     }
 
+    function getProjectSearchIndex(project) {
+        if (!project || typeof project !== "object") return "";
+        if (typeof project.__searchIndex === "string") return project.__searchIndex;
+        const index = collectSearchableValues(project).join(" ").toLowerCase();
+        try {
+            Object.defineProperty(project, "__searchIndex", {
+                value: index,
+                configurable: true,
+                enumerable: false,
+                writable: true
+            });
+        } catch {
+            project.__searchIndex = index;
+        }
+        return index;
+    }
+
     function openProjectsView() {
         document.querySelectorAll(".tab-content").forEach(section => section.classList.remove("active"));
         document.getElementById("projects-view")?.classList.add("active");
@@ -382,6 +399,14 @@ let draftSalesOrderPurchaseOrders = [];
         document.querySelectorAll(".nav-item").forEach(item => {
             item.classList.toggle("active", item.dataset.target === "projects-view");
         });
+    }
+    let projectsRenderTimer = null;
+
+    function scheduleRenderProjects(delay = 140) {
+        window.clearTimeout(projectsRenderTimer);
+        projectsRenderTimer = window.setTimeout(() => {
+            renderProjects();
+        }, delay);
     }
 
     function syncGlobalProjectSearch(sourceInput) {
@@ -396,8 +421,9 @@ let draftSalesOrderPurchaseOrders = [];
         }
 
         openProjectsView();
-        renderProjects();
+        scheduleRenderProjects();
     }
+
 
     function syncWorkModeFromUi() {
         workModeEnabled = !!getWorkToggleInput()?.checked;
@@ -1241,6 +1267,55 @@ function getCurrentPurchaseOrder() {
     return purchaseOrders.find(po => po.poId === currentEditingPurchaseOrderId) || null;
 }
 
+function resolveSalesOrderFromProject(project, soId) {
+    if (!project || !soId) return null;
+    const direct = (Array.isArray(project.salesOrders) ? project.salesOrders : []).find(item => item.soId === soId);
+    if (direct) return direct;
+
+    const allProjects = [project, ...ProjectsDB.getProjects().filter(item => item && item.projectId !== project.projectId)];
+    for (const candidateProject of allProjects) {
+        const match = (Array.isArray(candidateProject?.salesOrders) ? candidateProject.salesOrders : []).find(item => item.soId === soId);
+        if (match) return match;
+    }
+
+    return null;
+}
+
+function resolvePurchaseOrderFromProject(project, soId, poId) {
+    if (!project || !poId) return null;
+
+    const salesOrdersToCheck = [];
+    const directSalesOrder = resolveSalesOrderFromProject(project, soId);
+    if (directSalesOrder) salesOrdersToCheck.push(directSalesOrder);
+
+    (Array.isArray(project.salesOrders) ? project.salesOrders : []).forEach(item => {
+        if (!salesOrdersToCheck.includes(item)) salesOrdersToCheck.push(item);
+    });
+
+    for (const so of salesOrdersToCheck) {
+        const po = (Array.isArray(so?.purchaseOrders) ? so.purchaseOrders : []).find(item => item.poId === poId);
+        if (po) return { salesOrder: so, purchaseOrder: po };
+    }
+
+    const hierarchySalesOrders = soId ? [resolveSalesOrderFromProject(project, soId)] : [];
+    hierarchySalesOrders.filter(Boolean).forEach(so => {
+        const po = getHierarchyPurchaseOrders(project.projectId, so).find(item => item.poId === poId);
+        if (po) {
+            if (!Array.isArray(so.purchaseOrders)) so.purchaseOrders = [];
+            if (!so.purchaseOrders.some(item => item.poId === po.poId)) {
+                so.purchaseOrders.push(po);
+            }
+        }
+    });
+
+    for (const so of salesOrdersToCheck) {
+        const po = (Array.isArray(so?.purchaseOrders) ? so.purchaseOrders : []).find(item => item.poId === poId);
+        if (po) return { salesOrder: so, purchaseOrder: po };
+    }
+
+    return null;
+}
+
     function ensureEntityArrays(entity, config) {
         if (!entity) return;
         (config.notes || []).forEach(field => ProjectsDB.ensureArrayField(entity, field));
@@ -1639,7 +1714,7 @@ soStatusInput.value = "New Order Entry";
     }
 
     function openEditSalesOrderModal(soId) {
-        const so = currentProject.salesOrders.find(item => item.soId === soId);
+        const so = resolveSalesOrderFromProject(currentProject, soId);
         if (!so) return;
 
         currentEditingSalesOrderId = soId;
@@ -1827,10 +1902,24 @@ function openNewPurchaseOrderModal() {
 }
 
 function openEditPurchaseOrderModal(poId) {
-    const purchaseOrders = getActiveSalesOrderPurchaseOrders();
-    const po = purchaseOrders.find(item => item.poId === poId);
+    let resolved = resolvePurchaseOrderFromProject(currentProject, currentEditingSalesOrderId, poId);
+
+    if (!resolved?.purchaseOrder && poId) {
+        for (const so of currentProject?.salesOrders || []) {
+            const purchaseOrder = (so.purchaseOrders || []).find(item => String(item.poId) === String(poId));
+            if (purchaseOrder) {
+                resolved = { salesOrder: so, purchaseOrder };
+                break;
+            }
+        }
+    }
+
+    const po = resolved?.purchaseOrder || null;
     if (!po) return;
 
+    if (resolved?.salesOrder?.soId) {
+        currentEditingSalesOrderId = resolved.salesOrder.soId;
+    }
     currentEditingPurchaseOrderId = poId;
     purchaseOrderModalTitle.textContent = "Edit Purchase Order";
     deletePurchaseOrderBtn.style.display = "inline-block";
@@ -2110,47 +2199,71 @@ function renderAttachmentsList() {
     });
 }
 
+function showMiniStatusPopup(title, message) {
+    const modal = document.getElementById("import-status-modal");
+    const titleEl = document.getElementById("import-status-title");
+    const messageEl = document.getElementById("import-status-message");
+    if (!modal || !titleEl || !messageEl) {
+        window.alert(message || title || "Done.");
+        return;
+    }
+    titleEl.textContent = title || "Status";
+    messageEl.textContent = message || "Completed.";
+    modal.classList.remove("hidden");
+}
+
 function uploadAttachment() {
     if (!currentAttachmentTarget) return;
 
     const file = attachmentInput.files?.[0];
     if (!file) {
         attachmentInput.focus();
+        showMiniStatusPopup("Upload failed", "Please choose a file first.");
         return;
     }
 
     const reader = new FileReader();
 
     reader.onload = function(event) {
-        ProjectsDB.ensureArrayField(currentAttachmentTarget.entity, currentAttachmentTarget.fieldName);
+        try {
+            ProjectsDB.ensureArrayField(currentAttachmentTarget.entity, currentAttachmentTarget.fieldName);
 
-        currentAttachmentTarget.entity[currentAttachmentTarget.fieldName].unshift({
-            name: file.name,
-            text: file.name,
-            createdAt: new Date().toISOString(),
-            type: "manual",
-            fileType: file.type || "",
-            fileSize: file.size || 0,
-            dataUrl: event.target?.result || ""
-        });
+            currentAttachmentTarget.entity[currentAttachmentTarget.fieldName].unshift({
+                name: file.name,
+                text: file.name,
+                createdAt: new Date().toISOString(),
+                type: "manual",
+                fileType: file.type || "",
+                fileSize: file.size || 0,
+                dataUrl: event.target?.result || ""
+            });
 
-        if (
-            currentAttachmentTarget.historyEntity &&
-            currentAttachmentTarget.historyField &&
-            currentAttachmentTarget.historyText
-        ) {
-            addTimedHistoryItem(
-                currentAttachmentTarget.historyEntity,
-                currentAttachmentTarget.historyField,
-                `${currentAttachmentTarget.historyText}: ${file.name}`,
-                "manual"
-            );
+            if (
+                currentAttachmentTarget.historyEntity &&
+                currentAttachmentTarget.historyField &&
+                currentAttachmentTarget.historyText
+            ) {
+                addTimedHistoryItem(
+                    currentAttachmentTarget.historyEntity,
+                    currentAttachmentTarget.historyField,
+                    `${currentAttachmentTarget.historyText}: ${file.name}`,
+                    "manual"
+                );
+            }
+
+            persistCurrentProjectState();
+            attachmentInput.value = "";
+            renderAttachmentsList();
+            renderProjects();
+            showMiniStatusPopup("Upload successful", `${file.name} was uploaded successfully.`);
+        } catch (error) {
+            console.error("Attachment upload failed", error);
+            showMiniStatusPopup("Upload failed", error?.message || "The attachment could not be uploaded.");
         }
+    };
 
-        persistCurrentProjectState();
-        attachmentInput.value = "";
-        renderAttachmentsList();
-        renderProjects();
+    reader.onerror = function() {
+        showMiniStatusPopup("Upload failed", `Could not read ${file.name}.`);
     };
 
     reader.readAsDataURL(file);
@@ -2571,11 +2684,11 @@ function getFilteredProjects() {
 const searchMode = !!search;
 const showAll = searchMode || !!projectFilterShowAll?.checked;
 const invoicedOnly = !showAll && !!projectFilterInvoiced?.checked;
-const hidePrebillProjects = !showAll && !!projectFilterPrebill?.checked;
+const prebillOnly = !showAll && !!projectFilterPrebill?.checked;
 
     const doesProjectMatchSearch = (project) => {
         if (!search) return true;
-        return collectSearchableValues(project).some(value => String(value).toLowerCase().includes(search));
+        return getProjectSearchIndex(project).includes(search);
     };
 
     return ProjectsDB.getProjects().reduce((results, project) => {
@@ -2606,18 +2719,13 @@ const hidePrebillProjects = !showAll && !!projectFilterPrebill?.checked;
         }
 
         const projectInvoiced = String(project.orderStatus || "").toLowerCase() === "invoiced";
-const projectHasPrebillYes = sourceSalesOrders.some(so => String(so.prebill || "").toLowerCase() === "yes");
-
-if (!showAll && hidePrebillProjects && projectHasPrebillYes) {
-    return results;
-}
 
 let visibleSalesOrders = sourceSalesOrders.filter(so => {
     const soInvoiced = String(so.orderStatus || "").toLowerCase() === "invoiced";
-    const soPrebillYes = String(so.prebill || "").toLowerCase() === "yes";
+    const soPrebillYes = String(so.prebill || "").trim().toLowerCase() === "yes";
 
     if (showAll) return true;
-    if (hidePrebillProjects && soPrebillYes) return false;
+    if (prebillOnly) return soPrebillYes;
     if (invoicedOnly) return soInvoiced;
     return !soInvoiced;
 });
@@ -2636,7 +2744,7 @@ let visibleSalesOrders = sourceSalesOrders.filter(so => {
     if (!projectInvoiced && !visibleSalesOrders.length) {
         return results;
     }
-} else if (!visibleSalesOrders.length && sourceSalesOrders.length) {
+} else if (!visibleSalesOrders.length) {
     return results;
 }
 
@@ -2849,7 +2957,7 @@ function renderSalesOrdersHierarchy(project) {
         const totals = ProjectsDB.calcSalesOrderTotals(so);
 
         return `
-            <div class="sales-order-hierarchy-card ${expanded ? "expanded" : ""}">
+            <div class="sales-order-hierarchy-card ${expanded ? "expanded" : ""}" data-so-card="${escapeHtml(so.soId)}" data-project-id="${escapeHtml(project.projectId)}" data-so-id="${escapeHtml(so.soId)}">
                 <div class="sales-order-header" data-so-header="${escapeHtml(so.soId)}">
                     <div class="sales-order-left">
                         <button type="button" class="entity-expand-btn sales-order-expand-btn" data-so-toggle="${escapeHtml(so.soId)}" aria-label="Toggle sales order">
@@ -2894,8 +3002,8 @@ function renderSalesOrdersHierarchy(project) {
                     </div>
                 </div>
 
-                <div class="sales-order-body">
-                    ${renderPoTable(project.projectId, so)}
+                <div class="sales-order-body" data-so-body="${escapeHtml(so.soId)}">
+                    ${expanded ? renderPoTable(project.projectId, so) : ""}
                 </div>
             </div>
         `;
@@ -2903,7 +3011,6 @@ function renderSalesOrdersHierarchy(project) {
 }
 
     function renderProjects() {
-populateProjectFilterDropdowns();
         if (!projectsList || !projectsEmptyState) return;
 
         const projects = getFilteredProjects();
@@ -2924,6 +3031,7 @@ populateProjectFilterDropdowns();
 
             const card = document.createElement("div");
             card.className = `project-hierarchy-card ${expanded ? "expanded" : ""}`;
+            card.dataset.projectCard = String(project.projectId || "");
             card.innerHTML = `
                 <div class="project-hierarchy-header" data-project-header="${escapeHtml(project.projectId)}">
                     <div class="project-hierarchy-left">
@@ -2970,8 +3078,8 @@ populateProjectFilterDropdowns();
                     </div>
                 </div>
 
-                <div class="project-hierarchy-body">
-                    ${renderSalesOrdersHierarchy(project)}
+                <div class="project-hierarchy-body" data-project-body="${escapeHtml(project.projectId)}">
+                    ${expanded ? renderSalesOrdersHierarchy(project) : ""}
                 </div>
             `;
             projectsList.appendChild(card);
@@ -2985,30 +3093,78 @@ populateProjectFilterDropdowns();
                 openPoColumnsModal();
             });
         });
-        if (typeof window.renderCalendar === "function") window.renderCalendar();
+    }
+
+    function getFilteredProjectById(projectId) {
+        return getFilteredProjects().find(project => String(project.projectId || "") === String(projectId || "")) || null;
+    }
+
+    function hydrateProjectBody(projectId) {
+        const card = projectsList?.querySelector(`[data-project-card="${CSS.escape(String(projectId || ""))}"]`);
+        const body = card?.querySelector(`[data-project-body="${CSS.escape(String(projectId || ""))}"]`);
+        if (!card || !body || body.dataset.hydrated === "true") return;
+        const project = getFilteredProjectById(projectId);
+        if (!project) return;
+        body.innerHTML = renderSalesOrdersHierarchy(project);
+        body.dataset.hydrated = "true";
+        attachHierarchyEvents(body);
+    }
+
+    function hydrateSalesOrderBody(soId) {
+        const card = projectsList?.querySelector(`[data-so-card="${CSS.escape(String(soId || ""))}"]`);
+        const body = card?.querySelector(`[data-so-body="${CSS.escape(String(soId || ""))}"]`);
+        if (!card || !body || body.dataset.hydrated === "true") return;
+        const projectId = card.dataset.projectId || "";
+        const project = getFilteredProjectById(projectId);
+        const salesOrder = (project?.salesOrders || []).find(item => String(item.soId || "") === String(soId || ""));
+        if (!project || !salesOrder) return;
+        body.innerHTML = renderPoTable(project.projectId, salesOrder);
+        body.dataset.hydrated = "true";
+        attachHierarchyEvents(body);
     }
 
     function toggleProjectExpand(projectId) {
-        if (expandedProjectIds.has(projectId)) expandedProjectIds.delete(projectId);
-        else expandedProjectIds.add(projectId);
+        const card = projectsList?.querySelector(`[data-project-card="${CSS.escape(String(projectId || ""))}"]`);
+        const willExpand = !expandedProjectIds.has(projectId);
+
+        if (willExpand) expandedProjectIds.add(projectId);
+        else expandedProjectIds.delete(projectId);
+
+        if (card) {
+            if (willExpand) hydrateProjectBody(projectId);
+            card.classList.toggle("expanded", willExpand);
+            return;
+        }
+
         renderProjects();
     }
 
     function toggleSalesOrderExpand(soId) {
-        if (expandedSalesOrderIds.has(soId)) expandedSalesOrderIds.delete(soId);
-        else expandedSalesOrderIds.add(soId);
+        const card = projectsList?.querySelector(`[data-so-card="${CSS.escape(String(soId || ""))}"]`);
+        const willExpand = !expandedSalesOrderIds.has(soId);
+
+        if (willExpand) expandedSalesOrderIds.add(soId);
+        else expandedSalesOrderIds.delete(soId);
+
+        if (card) {
+            if (willExpand) hydrateSalesOrderBody(soId);
+            card.classList.toggle("expanded", willExpand);
+            return;
+        }
+
         renderProjects();
     }
 
-    function attachHierarchyEvents() {
-        projectsList.querySelectorAll("[data-project-header]").forEach(el => {
+    function attachHierarchyEvents(root = projectsList) {
+        if (!root) return;
+        root.querySelectorAll("[data-project-header]").forEach(el => {
             el.addEventListener("click", e => {
                 if (e.target.closest(".entity-actions-row") || e.target.closest("[data-project-toggle]")) return;
                 toggleProjectExpand(el.dataset.projectHeader);
             });
         });
 
-        projectsList.querySelectorAll("[data-project-toggle]").forEach(btn => {
+        root.querySelectorAll("[data-project-toggle]").forEach(btn => {
             btn.addEventListener("click", e => {
                 e.preventDefault();
                 e.stopPropagation();
@@ -3016,14 +3172,14 @@ populateProjectFilterDropdowns();
             });
         });
 
-        projectsList.querySelectorAll("[data-so-header]").forEach(el => {
+        root.querySelectorAll("[data-so-header]").forEach(el => {
             el.addEventListener("click", e => {
                 if (e.target.closest(".entity-actions-row") || e.target.closest("[data-so-toggle]")) return;
                 toggleSalesOrderExpand(el.dataset.soHeader);
             });
         });
 
-        projectsList.querySelectorAll("[data-so-toggle]").forEach(btn => {
+        root.querySelectorAll("[data-so-toggle]").forEach(btn => {
             btn.addEventListener("click", e => {
                 e.preventDefault();
                 e.stopPropagation();
@@ -3031,7 +3187,7 @@ populateProjectFilterDropdowns();
             });
         });
 
-        projectsList.querySelectorAll("[data-work-project-id]").forEach(btn => {
+        root.querySelectorAll("[data-work-project-id]").forEach(btn => {
             btn.addEventListener("click", e => {
                 e.preventDefault();
                 e.stopPropagation();
@@ -3039,7 +3195,7 @@ populateProjectFilterDropdowns();
             });
         });
 
-        projectsList.querySelectorAll(".entity-actions-row").forEach(row => {
+        root.querySelectorAll(".entity-actions-row").forEach(row => {
             row.querySelectorAll("[data-action]").forEach(btn => {
                 btn.addEventListener("click", e => {
                     e.preventDefault();
@@ -3159,7 +3315,21 @@ if (action === "attachment") {
     }
 
     function handlePurchaseOrderAction(action, projectId, soId, poId) {
-        const project = ProjectsDB.getProjectById(projectId);
+        let project = ProjectsDB.getProjectById(projectId);
+
+        if (!project && poId) {
+            const allProjects = ProjectsDB.getProjects();
+            project = allProjects.find(entry =>
+                Array.isArray(entry.salesOrders) && entry.salesOrders.some(so =>
+                    Array.isArray(so.purchaseOrders) && so.purchaseOrders.some(po => String(po.poId) === String(poId))
+                )
+            ) || null;
+
+            if (project) {
+                projectId = project.projectId;
+            }
+        }
+
         if (!project) return;
 
         currentEditingProjectId = projectId;
@@ -3168,8 +3338,22 @@ if (action === "attachment") {
         currentEditingSalesOrderId = soId;
         currentEditingPurchaseOrderId = poId;
 
-        const po = getCurrentPurchaseOrder();
+        let resolved = resolvePurchaseOrderFromProject(currentProject, soId, poId);
+        if (!resolved?.purchaseOrder && poId) {
+            for (const entry of currentProject.salesOrders || []) {
+                const purchaseOrder = (entry.purchaseOrders || []).find(po => String(po.poId) === String(poId));
+                if (purchaseOrder) {
+                    resolved = { salesOrder: entry, purchaseOrder };
+                    break;
+                }
+            }
+        }
+
+        const po = resolved?.purchaseOrder || null;
         if (!po) return;
+        if (resolved?.salesOrder?.soId) {
+            currentEditingSalesOrderId = resolved.salesOrder.soId;
+        }
 
         if (action === "edit") {
             openEditPurchaseOrderModal(poId);
@@ -3500,7 +3684,12 @@ window.openProjectPurchaseOrderFromCalendar = function(projectId, soId, poId) {
     syncWorkModeFromUi();
     startWorkTimerTicker();
     resetProjectModal();
+    populateProjectFilterDropdowns();
     document.addEventListener("pm:settings-changed", () => {
+        renderProjects();
+    });
+    document.addEventListener("pm:projects-changed", () => {
+        populateProjectFilterDropdowns();
         renderProjects();
     });
 

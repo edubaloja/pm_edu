@@ -211,8 +211,8 @@ const taskHtml = tasksForDay
             badge.addEventListener("click", (e) => {
                 e.stopPropagation();
 
-                const taskId = Number(badge.dataset.taskId);
-                if (!Number.isNaN(taskId) && typeof window.openTaskModalById === "function") {
+                const taskId = badge.dataset.taskId;
+                if (taskId && typeof window.openTaskModalById === "function") {
                     window.openTaskModalById(taskId);
                 }
             });
@@ -266,6 +266,9 @@ const taskHtml = tasksForDay
             renderCalendar();
         });
     }
+
+    document.addEventListener("pm:projects-changed", renderCalendar);
+    document.addEventListener("pm:tasks-changed", renderCalendar);
 
     window.renderCalendar = renderCalendar;
     renderCalendar();

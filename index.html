@@ -79,6 +79,7 @@
                         </button>
                         <div id="top-user-dropdown" class="top-user-dropdown">
                             <button id="top-user-profile-btn" class="top-user-dropdown-item" type="button">Profile</button>
+                            <button id="top-user-manage-btn" class="top-user-dropdown-item" type="button">Users</button>
                             <button id="top-user-auth-btn" class="top-user-dropdown-item" type="button">Logout</button>
                         </div>
                     </div>
@@ -443,7 +444,7 @@
                             <th style="width:150px;">Label</th>
                             <th style="width:320px;">Linked Record</th>
                             <th style="width:180px;">Status</th>
-                            <th>Comments</th>
+                            <th style="width:420px;">Comments</th>
                         </tr>
                     </thead>
                     <tbody id="folder-records-body"></tbody>
@@ -687,10 +688,11 @@
                     <div class="form-group">
                         <label for="project-order-status-input">Order Status</label>
                         <select id="project-order-status-input">
-                            	<option value="New Order">New Order</option>
-    				<option value="On Going">On Going</option>
-    				<option value="Completed">Completed</option>
-    				<option value="Invoiced">Invoiced</option>
+                            <option value="New Order">New Order</option>
+                            <option value="On Going">On Going</option>
+                            <option value="Completed">Completed</option>
+                            <option value="For Invoicing">For Invoicing</option>
+                            <option value="Invoiced">Invoiced</option>
                         </select>
                     </div>
                 </div>
@@ -1894,5 +1896,21 @@
 <script src="topbarView.js"></script>
 <script src="dataTransfer.js"></script>
 <script src="reportsView.js"></script>
+
+<div id="import-status-modal" class="modal hidden">
+    <div class="modal-content confirm-modal-card">
+        <div class="confirm-modal-header">
+            <h3 id="import-status-title">Import completed</h3>
+        </div>
+        <div class="confirm-modal-body">
+            <p id="import-status-message">The selected file was imported successfully.</p>
+        </div>
+        <div class="confirm-modal-actions">
+            <button id="close-import-status-modal" class="btn-outline" type="button">Close</button>
+            <button id="ok-import-status-modal" class="btn-primary" type="button">OK</button>
+        </div>
+    </div>
+</div>
+
 </body>
 </html>

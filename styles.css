@@ -4871,3 +4871,330 @@ button,
         grid-template-columns: 1fr;
     }
 }
+
+
+/* Compact status modal for import/export/upload messages */
+.confirm-modal-card {
+    width: min(360px, 92vw);
+    max-width: 360px;
+    border-radius: 16px;
+    overflow: hidden;
+}
+
+.confirm-modal-header {
+    padding: 16px 18px 8px;
+    border-bottom: 1px solid var(--border);
+}
+
+.confirm-modal-header h3 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.confirm-modal-body {
+    padding: 12px 18px 8px;
+}
+
+.confirm-modal-body p {
+    margin: 0;
+    line-height: 1.45;
+}
+
+.confirm-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px 18px 16px;
+}
+
+/* Keep all project filters in one row more easily */
+#project-filter-opportunity {
+    flex: 0.78 1 150px;
+    min-width: 150px;
+}
+
+#project-filter-client-name,
+#project-filter-client-account,
+#project-filter-sales-person,
+#project-filter-psa {
+    flex: 1 1 170px;
+}
+
+
+/* Folder View enhancements */
+.folder-records-table th:nth-child(4),
+.folder-records-table td:nth-child(4) {
+    min-width: 420px;
+}
+
+.folder-extra-table-wrap {
+    margin-top: 16px;
+}
+.folder-extra-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+}
+.folder-extra-header h4 {
+    margin: 0;
+    font-size: 15px;
+}
+.folder-extra-header p {
+    margin: 4px 0 0;
+    color: var(--text-dim);
+    font-size: 12px;
+}
+.folder-extra-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.folder-extra-records-table {
+    min-width: 840px;
+    table-layout: fixed;
+}
+.folder-extra-records-table th {
+    font-weight: 800;
+    color: #0f172a;
+    background: #94a3b8;
+}
+.folder-extra-records-table tfoot td {
+    background: transparent;
+    border: 0;
+    padding-top: 6px;
+}
+.folder-extra-header-cell {
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    min-height: 32px;
+    padding: 4px 8px;
+}
+.folder-extra-col-label {
+    width: 100%;
+    min-width: 0;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--input-text);
+    padding: 6px 14px 6px 8px;
+    outline: none;
+    font-weight: 800;
+}
+.folder-extra-col-label:focus {
+    border-color: var(--border);
+    background: rgba(255,255,255,0.45);
+}
+.folder-extra-col-resizer {
+    position: absolute;
+    top: 2px;
+    right: -6px;
+    width: 12px;
+    height: calc(100% - 4px);
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    cursor: col-resize;
+}
+.folder-extra-col-resizer:hover,
+.folder-extra-col-resizer:focus-visible {
+    background: rgba(17,24,39,0.12);
+}
+.folder-extra-cell-wrap {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 34px;
+}
+.folder-extra-cell-textarea {
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 34px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: rgba(255,255,255,0.62);
+    color: #111827;
+    padding: 6px 8px 10px 8px;
+    outline: none;
+    resize: none;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    word-break: break-word;
+    line-height: 1.15;
+    font-size: 13px;
+}
+.folder-extra-cell-textarea:focus {
+    border-color: var(--border);
+    background: rgba(255,255,255,0.8);
+}
+.folder-extra-plus-head,
+.folder-extra-plus-cell,
+.folder-extra-add-row-cell {
+    width: 34px;
+    min-width: 34px;
+    text-align: center;
+}
+.folder-extra-stack-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+.folder-extra-stack-actions-row {
+    padding-top: 2px;
+}
+.folder-extra-mini-btn {
+    width: 20px;
+    height: 20px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: #fff;
+    color: #111827;
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0;
+}
+.folder-extra-mini-btn:hover {
+    background: #f3f4f6;
+}
+.folder-extra-minus-btn {
+    font-size: 14px;
+}
+.folder-extra-row-resizer {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -6px;
+    height: 12px;
+    border: 0;
+    background: transparent;
+    cursor: row-resize;
+}
+.folder-extra-row-resizer:hover,
+.folder-extra-row-resizer:focus-visible {
+    background: rgba(17,24,39,0.08);
+}
+.folder-extra-row-resizer-ghost {
+    opacity: 0;
+}
+.folder-extra-row-resizer-ghost:hover,
+.folder-extra-row-resizer-ghost:focus-visible {
+    opacity: 1;
+}
+body.folder-extra-resizing {
+    user-select: none;
+}
+/* Users management */
+.users-modal-content {
+    max-width: 760px;
+    width: min(760px, 96vw);
+}
+.users-password-modal-content {
+    max-width: 420px;
+    width: min(420px, 92vw);
+}
+.users-state-text {
+    margin-top: 8px;
+    color: var(--text-dim);
+    font-size: 13px;
+}
+.users-toolbar {
+    display: flex;
+    gap: 10px;
+    align-items: end;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+.users-toolbar .form-group {
+    flex: 1 1 180px;
+}
+.users-table-wrap {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--bg-card);
+}
+.users-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+.users-table th,
+.users-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+}
+.users-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+.users-table .users-actions-cell {
+    width: 140px;
+}
+.users-row-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.folder-records-table th:nth-child(4), .folder-records-table td:nth-child(4) { min-width: 520px; }
+
+
+/* Folder extra table inline add/remove controls */
+.folder-extra-header-cell {
+    gap: 8px;
+    padding: 2px 24px 2px 6px;
+    min-height: 28px;
+}
+.folder-extra-col-label {
+    padding: 4px 8px;
+}
+.folder-extra-inline-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    flex: 0 0 auto;
+}
+.folder-extra-header-actions {
+    margin-left: auto;
+    margin-right: 10px;
+}
+.folder-extra-inline-btn {
+    width: 16px;
+    height: 16px;
+    font-size: 11px;
+}
+.folder-extra-col-resizer {
+    right: -5px;
+    width: 10px;
+}
+.folder-extra-cell-wrap {
+    min-height: 30px;
+}
+.folder-extra-cell-wrap-first {
+    padding-left: 18px;
+}
+.folder-extra-row-actions {
+    position: absolute;
+    left: 1px;
+    top: 4px;
+    z-index: 2;
+}
+.folder-extra-cell-textarea {
+    min-height: 30px;
+    padding: 4px 8px 8px 8px;
+    line-height: 1.1;
+}
+.folder-extra-row-resizer {
+    bottom: -5px;
+    height: 10px;
+}
+.folder-extra-plus-head,
+.folder-extra-plus-cell,
+.folder-extra-add-row-cell {
+    display: none !important;
+}

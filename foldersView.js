@@ -14,6 +14,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const folderTitle = document.getElementById("folder-title");
     const folderDescription = document.getElementById("folder-description");
     const folderRecordsBody = document.getElementById("folder-records-body");
+    let folderExtraWrap = document.getElementById("folder-extra-table-wrap");
+    let folderExtraHead = document.getElementById("folder-extra-head-row");
+    let folderExtraBody = document.getElementById("folder-extra-body");
 
     const folderModal = document.getElementById("folder-modal");
     const closeFolderModalBtn = document.getElementById("close-folder-modal");
@@ -31,6 +34,47 @@ document.addEventListener("DOMContentLoaded", () => {
     const cancelDeleteFolderBtn = document.getElementById("cancel-delete-folder-btn");
     const confirmDeleteFolderBtn = document.getElementById("confirm-delete-folder-btn");
     const deleteFolderMessage = document.getElementById("delete-folder-message");
+
+    if (!folderExtraWrap && folderContent) {
+        const extraWrapper = document.createElement("div");
+        extraWrapper.id = "folder-extra-table-wrap";
+        extraWrapper.className = "folder-extra-table-wrap";
+        extraWrapper.innerHTML = `
+            <div class="folder-extra-header">
+                <div>
+                    <h4>Extra Editable Table</h4>
+                    <p>Resizable rows and columns. Changes save automatically.</p>
+                </div>
+                <div class="folder-extra-toolbar"></div>
+            </div>
+            <div class="folder-table-wrap folder-extra-table-shell">
+                <table class="folder-records-table folder-extra-records-table">
+                    <thead>
+                        <tr id="folder-extra-head-row"></tr>
+                    </thead>
+                    <tbody id="folder-extra-body"></tbody>
+                    <tfoot>
+                        <tr>
+                            <td id="folder-extra-add-row-cell" class="folder-extra-add-row-cell" colspan="1">
+                                <div class="folder-extra-stack-actions folder-extra-stack-actions-row">
+                                    <button type="button" id="folder-extra-add-row-btn" class="folder-extra-mini-btn folder-extra-plus-btn" aria-label="Add row" title="Add row">+</button>
+                                    <button type="button" id="folder-extra-remove-row-btn" class="folder-extra-mini-btn folder-extra-minus-btn" aria-label="Remove row" title="Remove last row">−</button>
+                                </div>
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        `;
+        const contentHeader = folderContent.querySelector(".folder-content-header");
+        const mainWrap = folderContent.querySelector(".folder-table-wrap");
+        if (mainWrap) mainWrap.insertAdjacentElement("afterend", extraWrapper);
+        else folderContent.appendChild(extraWrapper);
+        folderExtraWrap = document.getElementById("folder-extra-table-wrap");
+        folderExtraHead = document.getElementById("folder-extra-head-row");
+        folderExtraBody = document.getElementById("folder-extra-body");
+    }
+
 
     let folderNoteModal = document.getElementById("folder-note-modal");
     if (!folderNoteModal) {
@@ -229,12 +273,71 @@ document.addEventListener("DOMContentLoaded", () => {
         return items;
     }
 
+
+    function makeTableColumn(index, patch = {}) {
+        return {
+            id: patch.id || `col${index + 1}`,
+            label: String(patch.label || `Header ${index + 1}`).trim() || `Header ${index + 1}`,
+            width: Math.max(120, Number(patch.width) || 160),
+            headerColor: String(patch.headerColor || ""),
+            fillColor: String(patch.fillColor || "")
+        };
+    }
+
+    function makeTableRow(columns, rowIndex, patch = {}) {
+        const rowId = patch.id || `row-${Date.now()}-${rowIndex}-${Math.random().toString(36).slice(2, 6)}`;
+        const sourceCells = patch.cells && typeof patch.cells === "object" ? patch.cells : {};
+        const cells = {};
+        (columns || []).forEach((col) => {
+            const current = sourceCells[col.id] && typeof sourceCells[col.id] === "object" ? sourceCells[col.id] : {};
+            cells[col.id] = {
+                text: String(current.text || ""),
+                color: String(current.color || "")
+            };
+        });
+        return {
+            id: rowId,
+            height: Math.max(34, Number(patch.height) || 38),
+            color: String(patch.color || ""),
+            cells
+        };
+    }
+
+    function getDefaultCustomTable() {
+        const columns = Array.from({ length: 5 }, (_, index) => makeTableColumn(index));
+        const rows = Array.from({ length: 3 }, (_, index) => makeTableRow(columns, index));
+        return {
+            headerColor: "#cbd5e1",
+            columns,
+            rows
+        };
+    }
+
+    function normalizeCustomTable(table) {
+        const defaults = getDefaultCustomTable();
+        const sourceColumns = Array.isArray(table?.columns) && table.columns.length ? table.columns : defaults.columns;
+        const columns = sourceColumns.map((col, index) => makeTableColumn(index, col));
+        const sourceRows = Array.isArray(table?.rows) && table.rows.length ? table.rows : defaults.rows;
+        const rows = sourceRows.map((row, index) => makeTableRow(columns, index, row));
+        return {
+            headerColor: String(table?.headerColor || defaults.headerColor || "#e5e7eb"),
+            columns,
+            rows: rows.map((row, index) => makeTableRow(columns, index, row))
+        };
+    }
+
+    function resolveFolderCellColor(table, row, col) {
+        const cell = row?.cells?.[col?.id] || {};
+        return "#ffffff";
+    }
+
     function normalizeFolder(folder) {
         return {
             folderId: folder.folderId,
             folderName: folder.folderName || folder.name || "",
             description: folder.description || "",
             color: folder.color || "#3b82f6",
+            customTable: normalizeCustomTable(folder.customTable),
             items: Array.isArray(folder.items)
                 ? folder.items.map(normalizeItem).filter(Boolean)
                 : []
@@ -386,16 +489,24 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const folders = getFolders().map(normalizeFolder);
 
+        const existingFolder = currentEditingFolderId
+            ? folders.find(folder => folder.folderId === currentEditingFolderId)
+            : null;
+
         const payload = {
             folderId: currentEditingFolderId || Date.now(),
             folderName,
             description,
             color,
-            items: selectedItems.map(item => ({
-                ...normalizeItem(item),
-                remarksList: toRemarksList(item),
-                remarks: toRemarksList(item).join("\n")
-            }))
+            customTable: normalizeCustomTable(existingFolder?.customTable),
+            items: selectedItems.map(item => {
+                const normalizedItem = normalizeItem(item);
+                return {
+                    ...normalizedItem,
+                    remarksList: toRemarksList(item),
+                    remarks: toRemarksList(item).join("\n")
+                };
+            })
         };
 
         if (currentEditingFolderId) {
@@ -413,19 +524,99 @@ document.addEventListener("DOMContentLoaded", () => {
         selectFolder(payload.folderId);
     }
 
+    function openProjectsView() {
+        const navTarget = document.querySelector('.nav-item[data-target="projects-view"]');
+        if (navTarget) navTarget.click();
+    }
+
+
+    function getActiveViewId() {
+        return document.querySelector('.tab-content.active')?.id || '';
+    }
+
+    function restoreViewAfterProjectModalCloses(viewId, modalIds = ['project-modal']) {
+        if (!viewId || !Array.isArray(modalIds) || !modalIds.length) return;
+
+        const modals = modalIds
+            .map(id => document.getElementById(id))
+            .filter(Boolean);
+
+        if (!modals.length) return;
+
+        const restore = () => {
+            const hasVisibleModal = modals.some(modal => !modal.classList.contains('hidden'));
+            if (hasVisibleModal) return;
+
+            document.querySelectorAll('.tab-content').forEach(section => section.classList.remove('active'));
+            document.getElementById(viewId)?.classList.add('active');
+            document.querySelectorAll('.nav-item').forEach(item => {
+                item.classList.toggle('active', item.getAttribute('data-target') === viewId);
+            });
+
+            modals.forEach(modal => {
+                modal.removeEventListener('click', handleModalClick, true);
+            });
+            document.removeEventListener('keydown', handleModalEscape, true);
+        };
+
+        const handleModalClick = () => setTimeout(restore, 0);
+        const handleModalEscape = (event) => {
+            if (event.key === 'Escape') setTimeout(restore, 0);
+        };
+
+        modals.forEach(modal => {
+            modal.addEventListener('click', handleModalClick, true);
+        });
+        document.addEventListener('keydown', handleModalEscape, true);
+    }
+
+    function findProjectRefFromItem(item) {
+        const all = getAllLinkableItems();
+        const normalizedName = String(item?.name || "").toLowerCase();
+
+        if (item?.projectId) {
+            const byProjectId = all.find(x => x.type === "project" && String(x.projectId) === String(item.projectId));
+            if (byProjectId) return byProjectId;
+        }
+
+        if (item?.type === "project") {
+            const byOwnId = all.find(x => x.type === "project" && String(x.projectId) === String(item.id || item.projectId));
+            if (byOwnId) return byOwnId;
+        }
+
+        if (normalizedName) {
+            const byName = all.find(x => x.type === "project" && String(x.name || "").toLowerCase() === normalizedName);
+            if (byName) return byName;
+        }
+
+        return null;
+    }
+
     function openLinkedItem(item) {
-        if (item.type === "project" && typeof window.openEditProjectModal === "function") {
-            window.openEditProjectModal(item.projectId || item.id);
+        const normalized = normalizeItem(item);
+        if (!normalized) return;
+
+        const currentViewId = getActiveViewId();
+
+        if (normalized.type === "project") {
+            const resolvedProject = findProjectRefFromItem(normalized);
+            const projectId = resolvedProject?.projectId || normalized.projectId || normalized.id;
+            if (projectId && typeof window.openEditProjectModal === "function") {
+                restoreViewAfterProjectModalCloses(currentViewId, ['project-modal']);
+                setTimeout(() => window.openEditProjectModal(projectId), 0);
+            }
             return;
         }
 
-        if (item.type === "so" && typeof window.openProjectSalesOrderFromCalendar === "function") {
-            window.openProjectSalesOrderFromCalendar(item.projectId, item.soId || item.id);
+        if (normalized.type === "so" && typeof window.openProjectSalesOrderFromCalendar === "function") {
+            restoreViewAfterProjectModalCloses(currentViewId, ['project-modal', 'sales-order-modal']);
+            setTimeout(() => window.openProjectSalesOrderFromCalendar(normalized.projectId, normalized.soId || normalized.id), 0);
             return;
         }
 
-        if (item.type === "po" && typeof window.openProjectPurchaseOrderFromCalendar === "function") {
-            window.openProjectPurchaseOrderFromCalendar(item.projectId, item.soId, item.poId || item.id);
+        if (normalized.type === "po" && typeof window.openProjectPurchaseOrderFromCalendar === "function") {
+            restoreViewAfterProjectModalCloses(currentViewId, ['project-modal', 'sales-order-modal', 'purchase-order-modal']);
+            setTimeout(() => window.openProjectPurchaseOrderFromCalendar(normalized.projectId, normalized.soId, normalized.poId || normalized.id), 0);
         }
     }
 
@@ -625,6 +816,362 @@ document.addEventListener("DOMContentLoaded", () => {
     `;
 }
 
+    function saveFolderCustomTable(folderId, nextTable) {
+        const folders = getFolders().map(normalizeFolder);
+        const folder = folders.find(entry => String(entry.folderId) === String(folderId));
+        if (!folder) return false;
+        folder.customTable = normalizeCustomTable(nextTable);
+        saveFolders(folders);
+        return true;
+    }
+
+    function addFolderCustomTableColumn(folderId, afterColId = null) {
+        const folders = getFolders().map(normalizeFolder);
+        const folder = folders.find(entry => String(entry.folderId) === String(folderId));
+        if (!folder) return false;
+
+        const table = normalizeCustomTable(folder.customTable);
+        const insertAt = afterColId == null
+            ? table.columns.length
+            : Math.max(0, table.columns.findIndex((col) => String(col.id) === String(afterColId)) + 1);
+
+        const newColumn = makeTableColumn(insertAt, { id: `col${Date.now()}${Math.random().toString(36).slice(2, 5)}` });
+        table.columns.splice(insertAt, 0, newColumn);
+        table.columns = table.columns.map((col, index) => makeTableColumn(index, col));
+        table.rows = table.rows.map((row, rowIndex) => makeTableRow(table.columns, rowIndex, row));
+        folder.customTable = table;
+        saveFolders(folders);
+        selectFolder(folderId);
+        return true;
+    }
+
+    function addFolderCustomTableRow(folderId, afterRowId = null) {
+        const folders = getFolders().map(normalizeFolder);
+        const folder = folders.find(entry => String(entry.folderId) === String(folderId));
+        if (!folder) return false;
+
+        const table = normalizeCustomTable(folder.customTable);
+        const insertAt = afterRowId == null
+            ? table.rows.length
+            : Math.max(0, table.rows.findIndex((row) => String(row.id) === String(afterRowId)) + 1);
+
+        table.rows.splice(insertAt, 0, makeTableRow(table.columns, insertAt, { id: `row${Date.now()}${Math.random().toString(36).slice(2, 5)}` }));
+        table.rows = table.rows.map((row, rowIndex) => makeTableRow(table.columns, rowIndex, row));
+        folder.customTable = table;
+        saveFolders(folders);
+        selectFolder(folderId);
+        return true;
+    }
+
+    function removeFolderCustomTableColumn(folderId, colId = null) {
+        const folders = getFolders().map(normalizeFolder);
+        const folder = folders.find(entry => String(entry.folderId) === String(folderId));
+        if (!folder) return false;
+
+        const table = normalizeCustomTable(folder.customTable);
+        if (table.columns.length <= 1) return false;
+
+        const removeIndex = colId == null
+            ? table.columns.length - 1
+            : table.columns.findIndex((col) => String(col.id) === String(colId));
+
+        if (removeIndex < 0) return false;
+
+        table.columns.splice(removeIndex, 1);
+        table.columns = table.columns.map((col, index) => makeTableColumn(index, col));
+        table.rows = table.rows.map((row, rowIndex) => makeTableRow(table.columns, rowIndex, row));
+
+        folder.customTable = table;
+        saveFolders(folders);
+        selectFolder(folderId);
+        return true;
+    }
+
+    function removeFolderCustomTableRow(folderId, rowId = null) {
+        const folders = getFolders().map(normalizeFolder);
+        const folder = folders.find(entry => String(entry.folderId) === String(folderId));
+        if (!folder) return false;
+
+        const table = normalizeCustomTable(folder.customTable);
+        if (table.rows.length <= 1) return false;
+
+        const removeIndex = rowId == null
+            ? table.rows.length - 1
+            : table.rows.findIndex((row) => String(row.id) === String(rowId));
+
+        if (removeIndex < 0) return false;
+
+        table.rows.splice(removeIndex, 1);
+        table.rows = table.rows.map((row, rowIndex) => makeTableRow(table.columns, rowIndex, row));
+        folder.customTable = table;
+        saveFolders(folders);
+        selectFolder(folderId);
+        return true;
+    }
+
+    function updateFolderCustomHeader(folderId, colId, patch = {}) {
+        const folders = getFolders().map(normalizeFolder);
+        const folder = folders.find(entry => String(entry.folderId) === String(folderId));
+        if (!folder) return false;
+
+        const table = normalizeCustomTable(folder.customTable);
+        table.columns = table.columns.map((col) => {
+            if (String(col.id) !== String(colId)) return col;
+            return {
+                ...col,
+                label: patch.label != null ? (String(patch.label || "").trim() || col.label) : col.label,
+                width: patch.width != null ? Math.max(120, Number(patch.width) || col.width) : col.width
+            };
+        });
+        table.rows = table.rows.map((row, rowIndex) => makeTableRow(table.columns, rowIndex, row));
+        folder.customTable = table;
+        saveFolders(folders);
+        return true;
+    }
+
+    function updateFolderCustomHeaderColor(folderId, color) {
+        const folders = getFolders().map(normalizeFolder);
+        const folder = folders.find(entry => String(entry.folderId) === String(folderId));
+        if (!folder) return false;
+
+        const table = normalizeCustomTable(folder.customTable);
+        table.headerColor = String(color || "#e5e7eb");
+        folder.customTable = table;
+        saveFolders(folders);
+        selectFolder(folderId);
+        return true;
+    }
+
+    function updateFolderCustomColumnAppearance(folderId, colId, patch = {}) {
+        const folders = getFolders().map(normalizeFolder);
+        const folder = folders.find(entry => String(entry.folderId) === String(folderId));
+        if (!folder) return false;
+
+        const table = normalizeCustomTable(folder.customTable);
+        table.columns = table.columns.map((col) => {
+            if (String(col.id) !== String(colId)) return col;
+            return {
+                ...col,
+                headerColor: patch.headerColor != null ? String(patch.headerColor || "") : String(col.headerColor || ""),
+                fillColor: patch.fillColor != null ? String(patch.fillColor || "") : String(col.fillColor || "")
+            };
+        });
+        folder.customTable = table;
+        saveFolders(folders);
+        selectFolder(folderId);
+        return true;
+    }
+
+    function updateFolderCustomRowAppearance(folderId, rowId, patch = {}) {
+        const folders = getFolders().map(normalizeFolder);
+        const folder = folders.find(entry => String(entry.folderId) === String(folderId));
+        if (!folder) return false;
+
+        const table = normalizeCustomTable(folder.customTable);
+        table.rows = table.rows.map((row, rowIndex) => {
+            const nextRow = makeTableRow(table.columns, rowIndex, row);
+            if (String(nextRow.id) !== String(rowId)) return nextRow;
+            nextRow.color = patch.color != null ? String(patch.color || "") : String(nextRow.color || "");
+            return nextRow;
+        });
+        folder.customTable = table;
+        saveFolders(folders);
+        selectFolder(folderId);
+        return true;
+    }
+
+
+    function updateFolderCustomColumnWidth(folderId, colId, width) {
+        const folders = getFolders().map(normalizeFolder);
+        const folder = folders.find(entry => String(entry.folderId) === String(folderId));
+        if (!folder) return false;
+
+        const table = normalizeCustomTable(folder.customTable);
+        table.columns = table.columns.map((col) => (
+            String(col.id) === String(colId)
+                ? { ...col, width: Math.max(120, Number(width) || col.width || 160) }
+                : col
+        ));
+        table.rows = table.rows.map((row, rowIndex) => makeTableRow(table.columns, rowIndex, row));
+        folder.customTable = table;
+        saveFolders(folders);
+        return true;
+    }
+
+    function updateFolderCustomRowHeight(folderId, rowId, height) {
+        const folders = getFolders().map(normalizeFolder);
+        const folder = folders.find(entry => String(entry.folderId) === String(folderId));
+        if (!folder) return false;
+
+        const table = normalizeCustomTable(folder.customTable);
+        table.rows = table.rows.map((row, rowIndex) => {
+            const nextRow = makeTableRow(table.columns, rowIndex, row);
+            if (String(nextRow.id) !== String(rowId)) return nextRow;
+            nextRow.height = Math.max(30, Number(height) || nextRow.height || 32);
+            return nextRow;
+        });
+        folder.customTable = table;
+        saveFolders(folders);
+        return true;
+    }
+
+    function updateFolderCustomCell(folderId, rowId, colId, patch = {}) {
+        const folders = getFolders().map(normalizeFolder);
+        const folder = folders.find(entry => String(entry.folderId) === String(folderId));
+        if (!folder) return false;
+
+        const table = normalizeCustomTable(folder.customTable);
+        table.rows = table.rows.map((row, rowIndex) => {
+            if (String(row.id) !== String(rowId)) return makeTableRow(table.columns, rowIndex, row);
+            const nextRow = makeTableRow(table.columns, rowIndex, row);
+            const currentCell = nextRow.cells[colId] || { text: "", color: "#ffffff" };
+            nextRow.cells[colId] = {
+                text: patch.text != null ? String(patch.text) : String(currentCell.text || ""),
+                color: patch.color != null ? String(patch.color || "") : String(currentCell.color || "")
+            };
+            return nextRow;
+        });
+
+        folder.customTable = table;
+        saveFolders(folders);
+        return true;
+    }
+
+    function renderFolderExtraTable(folder) {
+        if (!folderExtraWrap || !folderExtraHead || !folderExtraBody) return;
+
+        const table = normalizeCustomTable(folder?.customTable);
+        folderExtraWrap.style.display = "block";
+
+        folderExtraHead.innerHTML = `${table.columns.map((col) => `
+            <th data-col-id="${escapeHtml(col.id)}" style="width:${Number(col.width) || 160}px; background:#94a3b8;">
+                <div class="folder-extra-header-cell">
+                    <input
+                        type="text"
+                        class="folder-extra-col-label"
+                        data-col-id="${escapeHtml(col.id)}"
+                        value="${escapeHtml(col.label)}"
+                        placeholder="Header"
+                    >
+                    <div class="folder-extra-inline-actions folder-extra-header-actions">
+                        <button type="button" class="folder-extra-mini-btn folder-extra-inline-btn folder-extra-add-col-inline" data-col-id="${escapeHtml(col.id)}" aria-label="Add column after this column" title="Add column after this column">+</button>
+                        <button type="button" class="folder-extra-mini-btn folder-extra-inline-btn folder-extra-remove-col-inline" data-col-id="${escapeHtml(col.id)}" aria-label="Remove this column" title="Remove this column">−</button>
+                    </div>
+                    <button type="button" class="folder-extra-col-resizer" data-col-id="${escapeHtml(col.id)}" title="Drag to resize column" aria-label="Resize column"></button>
+                </div>
+            </th>
+        `).join("")}`;
+
+        folderExtraBody.innerHTML = table.rows.map((row) => `
+            <tr data-folder-extra-row-id="${escapeHtml(row.id)}" style="height:${Math.max(30, Number(row.height) || 32)}px;">
+                ${table.columns.map((col, colIndex) => {
+                    const cell = row.cells?.[col.id] || { text: "", color: "" };
+                    return `
+                        <td data-col-id="${escapeHtml(col.id)}" style="width:${Number(col.width) || 160}px; background:#ffffff; height:${Math.max(30, Number(row.height) || 32)}px;">
+                            <div class="folder-extra-cell-wrap ${colIndex === 0 ? 'folder-extra-cell-wrap-first' : ''}">
+                                ${colIndex === 0 ? `
+                                    <div class="folder-extra-inline-actions folder-extra-row-actions">
+                                        <button type="button" class="folder-extra-mini-btn folder-extra-inline-btn folder-extra-add-row-inline" data-row-id="${escapeHtml(row.id)}" aria-label="Add row below this row" title="Add row below this row">+</button>
+                                        <button type="button" class="folder-extra-mini-btn folder-extra-inline-btn folder-extra-remove-row-inline" data-row-id="${escapeHtml(row.id)}" aria-label="Remove this row" title="Remove this row">−</button>
+                                    </div>
+                                ` : ""}
+                                <textarea
+                                    class="folder-extra-cell-textarea"
+                                    data-col-id="${escapeHtml(col.id)}"
+                                    placeholder="Type here..."
+                                >${escapeHtml(cell.text || "")}</textarea>
+                                <button type="button" class="folder-extra-row-resizer ${colIndex === 0 ? '' : 'folder-extra-row-resizer-ghost'}" data-row-id="${escapeHtml(row.id)}" title="Drag to resize row" aria-label="Resize row"></button>
+                            </div>
+                        </td>
+                    `;
+                }).join("")}
+            </tr>
+        `).join("");
+
+        folderExtraHead.querySelectorAll(".folder-extra-col-label").forEach((input) => {
+            input.oninput = (event) => {
+                updateFolderCustomHeader(folder.folderId, event.target.dataset.colId, { label: event.target.value });
+            };
+        });
+
+        folderExtraBody.querySelectorAll(".folder-extra-cell-textarea").forEach((input) => {
+            input.oninput = (event) => {
+                const row = event.target.closest("tr");
+                updateFolderCustomCell(folder.folderId, row?.dataset.folderExtraRowId || "", event.target.dataset.colId, { text: event.target.value });
+            };
+        });
+
+        folderExtraHead.querySelectorAll('.folder-extra-add-col-inline').forEach((btn) => {
+            btn.onclick = () => { if (activeFolderId != null) addFolderCustomTableColumn(activeFolderId, btn.dataset.colId); };
+        });
+        folderExtraHead.querySelectorAll('.folder-extra-remove-col-inline').forEach((btn) => {
+            btn.onclick = () => { if (activeFolderId != null) removeFolderCustomTableColumn(activeFolderId, btn.dataset.colId); };
+        });
+        folderExtraBody.querySelectorAll('.folder-extra-add-row-inline').forEach((btn) => {
+            btn.onclick = () => { if (activeFolderId != null) addFolderCustomTableRow(activeFolderId, btn.dataset.rowId); };
+        });
+        folderExtraBody.querySelectorAll('.folder-extra-remove-row-inline').forEach((btn) => {
+            btn.onclick = () => { if (activeFolderId != null) removeFolderCustomTableRow(activeFolderId, btn.dataset.rowId); };
+        });
+
+        const startResize = (kind, id, startEvent) => {
+            startEvent.preventDefault();
+            const startX = startEvent.clientX;
+            const startY = startEvent.clientY;
+            const startWidth = kind === 'col'
+                ? Number(table.columns.find((col) => String(col.id) === String(id))?.width || 160)
+                : 0;
+            const startHeight = kind === 'row'
+                ? Number(table.rows.find((row) => String(row.id) === String(id))?.height || 32)
+                : 0;
+
+            document.body.classList.add('folder-extra-resizing');
+
+            const onMove = (moveEvent) => {
+                if (kind === 'col') {
+                    const width = Math.max(120, startWidth + (moveEvent.clientX - startX));
+                    folderExtraHead.querySelectorAll(`th[data-col-id="${CSS.escape(String(id))}"]`).forEach((el) => {
+                        el.style.width = `${width}px`;
+                    });
+                    folderExtraBody.querySelectorAll(`td[data-col-id="${CSS.escape(String(id))}"]`).forEach((el) => {
+                        el.style.width = `${width}px`;
+                    });
+                } else {
+                    const height = Math.max(30, startHeight + (moveEvent.clientY - startY));
+                    const rowEl = folderExtraBody.querySelector(`tr[data-folder-extra-row-id="${CSS.escape(String(id))}"]`);
+                    if (rowEl) {
+                        rowEl.style.height = `${height}px`;
+                        rowEl.querySelectorAll('td').forEach((td) => td.style.height = `${height}px`);
+                    }
+                }
+            };
+
+            const onUp = (upEvent) => {
+                document.removeEventListener('mousemove', onMove);
+                document.removeEventListener('mouseup', onUp);
+                document.body.classList.remove('folder-extra-resizing');
+                if (kind === 'col') {
+                    const width = Math.max(120, startWidth + (upEvent.clientX - startX));
+                    updateFolderCustomColumnWidth(folder.folderId, id, width);
+                } else {
+                    const height = Math.max(30, startHeight + (upEvent.clientY - startY));
+                    updateFolderCustomRowHeight(folder.folderId, id, height);
+                }
+            };
+
+            document.addEventListener('mousemove', onMove);
+            document.addEventListener('mouseup', onUp);
+        };
+
+        folderExtraHead.querySelectorAll('.folder-extra-col-resizer').forEach((handle) => {
+            handle.onmousedown = (event) => startResize('col', handle.dataset.colId, event);
+        });
+
+        folderExtraBody.querySelectorAll('.folder-extra-row-resizer').forEach((handle) => {
+            handle.onmousedown = (event) => startResize('row', handle.dataset.rowId, event);
+        });
+    }
+
     function renderFolderRecords(folder) {
         const items = Array.isArray(folder.items) ? folder.items : [];
         folderRecordsBody.innerHTML = "";
@@ -635,6 +1182,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     <td colspan="4">No selected items yet.</td>
                 </tr>
             `;
+            renderFolderExtraTable(folder);
             return;
         }
 
@@ -688,6 +1236,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             folderRecordsBody.appendChild(tr);
         });
+        renderFolderExtraTable(folder);
     }
 
     function renderFolders() {

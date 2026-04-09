@@ -36,7 +36,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!tasksTableBody || !taskModal || !taskNameInput) return;
 
     let editingTaskId = null;
-    let selectedLink = null;
+    let selectedLinks = [];
 
     function escapeHtml(text) {
         const div = document.createElement("div");
@@ -57,37 +57,77 @@ document.addEventListener("DOMContentLoaded", () => {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(Array.isArray(tasks) ? tasks : []));
     }
 
+    function getRecordTypeWeight(type) {
+        if (type === "project") return 0;
+        if (type === "so") return 1;
+        if (type === "po") return 2;
+        return 9;
+    }
+
     function getAllLinkableItems() {
         const projects = (typeof ProjectsDB !== "undefined" && typeof ProjectsDB.getProjects === "function")
             ? ProjectsDB.getProjects()
             : [];
 
         const items = [];
+        const seen = new Set();
+        const pushItem = (item) => {
+            const key = [item.type || "", item.projectId || "", item.soId || "", item.poId || "", item.label || ""].join("|");
+            if (seen.has(key)) return;
+            seen.add(key);
+            item.searchText = [
+                item.type,
+                item.label,
+                item.projectId,
+                item.soId,
+                item.poId,
+                item.projectName,
+                item.soNumber,
+                item.clientName,
+                item.clientAccount,
+                item.vendorPO,
+                item.vendorName,
+                item.itemDescriptions
+            ].filter(Boolean).join(" ").toLowerCase();
+            items.push(item);
+        };
+
         projects.forEach(project => {
-            items.push({
+            pushItem({
                 type: "project",
                 label: `${project.projectId || "-"} | ${project.opportunityName || "Untitled Project"}`,
                 projectId: project.projectId || "",
                 soId: "",
-                poId: ""
+                poId: "",
+                projectName: project.opportunityName || ""
             });
 
             (project.salesOrders || []).forEach(so => {
-                items.push({
+                pushItem({
                     type: "so",
-                    label: `${so.soNumber || so.soId || "-"} | ${so.clientName || "-"}`,
+                    label: `${so.soNumber || so.soId || "-"} | ${so.clientName || "-"} | ${so.clientAccount || "-"}`,
                     projectId: project.projectId || "",
                     soId: so.soId || "",
-                    poId: ""
+                    poId: "",
+                    projectName: project.opportunityName || "",
+                    soNumber: so.soNumber || so.soId || "",
+                    clientName: so.clientName || "",
+                    clientAccount: so.clientAccount || ""
                 });
 
-                (so.purchaseOrders || []).forEach(po => {
-                    items.push({
+                const purchaseOrders = Array.isArray(so.purchaseOrders) ? so.purchaseOrders : [];
+                purchaseOrders.forEach(po => {
+                    pushItem({
                         type: "po",
-                        label: `${po.vendorPO || po.poId || "-"} | ${po.vendorName || "-"}`,
+                        label: `${po.vendorPO || po.poId || "-"} | ${po.vendorName || "-"} | ${so.soNumber || so.soId || "-"}`,
                         projectId: project.projectId || "",
                         soId: so.soId || "",
-                        poId: po.poId || ""
+                        poId: po.poId || "",
+                        projectName: project.opportunityName || "",
+                        soNumber: so.soNumber || so.soId || "",
+                        vendorPO: po.vendorPO || po.poId || "",
+                        vendorName: po.vendorName || "",
+                        itemDescriptions: po.itemDescriptions || ""
                     });
                 });
             });
@@ -95,18 +135,32 @@ document.addEventListener("DOMContentLoaded", () => {
         return items;
     }
 
-    function openLinkedRecord(task) {
+    function openLinkedRecord(task, linkIndex = 0) {
         if (!task) return;
-        if (task.linkType === "project" && typeof window.openEditProjectModal === "function") {
-            window.openEditProjectModal(task.projectId);
+
+        const refs = Array.isArray(task.linkRefs) && task.linkRefs.length
+            ? task.linkRefs
+            : [{
+                type: task.linkType || "",
+                label: task.linkLabel || "",
+                projectId: task.projectId || "",
+                soId: task.soId || "",
+                poId: task.poId || ""
+            }];
+
+        const ref = refs[linkIndex] || refs[0];
+        if (!ref) return;
+
+        if (ref.type === "project" && typeof window.openEditProjectModal === "function") {
+            window.openEditProjectModal(ref.projectId);
             return;
         }
-        if (task.linkType === "so" && typeof window.openProjectSalesOrderFromCalendar === "function") {
-            window.openProjectSalesOrderFromCalendar(task.projectId, task.soId);
+        if (ref.type === "so" && typeof window.openProjectSalesOrderFromCalendar === "function") {
+            window.openProjectSalesOrderFromCalendar(ref.projectId, ref.soId);
             return;
         }
-        if (task.linkType === "po" && typeof window.openProjectPurchaseOrderFromCalendar === "function") {
-            window.openProjectPurchaseOrderFromCalendar(task.projectId, task.soId, task.poId);
+        if (ref.type === "po" && typeof window.openProjectPurchaseOrderFromCalendar === "function") {
+            window.openProjectPurchaseOrderFromCalendar(ref.projectId, ref.soId, ref.poId);
         }
     }
 
@@ -116,18 +170,37 @@ document.addEventListener("DOMContentLoaded", () => {
         return "task-priority-low";
     }
 
+    function removeSelectedLinkAt(index) {
+        if (index < 0 || index >= selectedLinks.length) return;
+        selectedLinks.splice(index, 1);
+        renderSelectedLinkPreview();
+    }
+
     function renderSelectedLinkPreview() {
         if (!taskSelectedLinkedWrap) return;
-        if (!selectedLink?.label) {
+        if (!selectedLinks.length) {
             taskSelectedLinkedWrap.innerHTML = "";
             return;
         }
-        taskSelectedLinkedWrap.innerHTML = `<span class="linked-record-chip">Linked: ${escapeHtml(selectedLink.label)}</span>`;
+        taskSelectedLinkedWrap.innerHTML = selectedLinks.map((link, index) => `
+            <span class="linked-record-chip">
+                <span>Linked: ${escapeHtml(link.label || "Record")}</span>
+                <button type="button" class="linked-record-chip-remove" data-index="${index}" aria-label="Remove link">×</button>
+            </span>
+        `).join("");
+
+        taskSelectedLinkedWrap.querySelectorAll('.linked-record-chip-remove').forEach(btn => {
+            btn.addEventListener('click', (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                removeSelectedLinkAt(Number(btn.dataset.index));
+            });
+        });
     }
 
     function resetTaskModal() {
         editingTaskId = null;
-        selectedLink = null;
+        selectedLinks = [];
         taskModalTitle.textContent = "New Task";
         taskNameInput.value = "";
         taskDueDateInput.value = "";
@@ -146,20 +219,22 @@ document.addEventListener("DOMContentLoaded", () => {
         resetTaskModal();
         if (task) {
             editingTaskId = task.id;
-            selectedLink = task.linkLabel ? {
-                type: task.linkType || "",
-                label: task.linkLabel || "",
-                projectId: task.projectId || "",
-                soId: task.soId || "",
-                poId: task.poId || ""
-            } : null;
+            selectedLinks = Array.isArray(task.linkRefs) && task.linkRefs.length
+                ? task.linkRefs.map(link => ({ ...link }))
+                : (task.linkLabel ? [{
+                    type: task.linkType || "",
+                    label: task.linkLabel || "",
+                    projectId: task.projectId || "",
+                    soId: task.soId || "",
+                    poId: task.poId || ""
+                }] : []);
 
             taskModalTitle.textContent = "Edit Task";
             taskNameInput.value = task.name || "";
             taskDueDateInput.value = task.dueDate || "";
             taskPriorityInput.value = task.priority || "mid";
             taskLinkLevelInput.value = task.linkType || "";
-            taskLinkSearchInput.value = task.linkLabel || "";
+            taskLinkSearchInput.value = "";
             taskNotesInput.value = task.notes || "";
             deleteTaskBtn.style.display = "inline-flex";
         }
@@ -175,15 +250,28 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function renderLinkSearchResults() {
         const query = String(taskLinkSearchInput.value || "").trim().toLowerCase();
-        const selectedType = taskLinkLevelInput.value;
-        const items = getAllLinkableItems().filter(item => {
-            const matchesType = !selectedType || item.type === selectedType;
-            const matchesQuery = !query || item.label.toLowerCase().includes(query);
-            return matchesType && matchesQuery;
-        }).slice(0, 30);
+        const selectedType = String(taskLinkLevelInput.value || "").trim();
+        const allItems = getAllLinkableItems();
 
-        if (!selectedType) {
-            taskLinkSearchResults.innerHTML = '<div class="empty-text">Select a link type first.</div>';
+        let items = allItems.filter(item => {
+            const matchesType = !selectedType || item.type === selectedType;
+            const matchesQuery = !query || item.searchText.includes(query);
+            return matchesType && matchesQuery;
+        });
+
+        items.sort((a, b) => {
+            const aStarts = query ? Number(a.searchText.startsWith(query)) : 0;
+            const bStarts = query ? Number(b.searchText.startsWith(query)) : 0;
+            if (aStarts !== bStarts) return bStarts - aStarts;
+            const typeDiff = getRecordTypeWeight(a.type) - getRecordTypeWeight(b.type);
+            if (typeDiff !== 0) return typeDiff;
+            return String(a.label || "").localeCompare(String(b.label || ""));
+        });
+
+        items = items.slice(0, 30);
+
+        if (!query && !selectedType) {
+            taskLinkSearchResults.innerHTML = '<div class="empty-text">Type to search Projects, Sales Orders, or Purchase Orders.</div>';
             return;
         }
 
@@ -199,8 +287,17 @@ document.addEventListener("DOMContentLoaded", () => {
         taskLinkSearchResults.querySelectorAll(".task-link-result-btn").forEach((btn, idx) => {
             btn.addEventListener("click", () => {
                 const item = items[idx];
-                selectedLink = item;
-                taskLinkSearchInput.value = item.label;
+                const alreadySelected = selectedLinks.some(link =>
+                    String(link.type || "") === String(item.type || "") &&
+                    String(link.projectId || "") === String(item.projectId || "") &&
+                    String(link.soId || "") === String(item.soId || "") &&
+                    String(link.poId || "") === String(item.poId || "")
+                );
+                if (!alreadySelected) selectedLinks.push({ ...item });
+                if (!taskLinkLevelInput.value) {
+                    taskLinkLevelInput.value = item.type || "";
+                }
+                taskLinkSearchInput.value = "";
                 taskLinkSearchResults.innerHTML = "";
                 renderSelectedLinkPreview();
             });
@@ -215,11 +312,18 @@ document.addEventListener("DOMContentLoaded", () => {
             priority: taskPriorityInput.value || "mid",
             notes: String(taskNotesInput.value || "").trim(),
             isDone: Boolean(existingTask.isDone),
-            linkType: selectedLink?.type || "",
-            linkLabel: selectedLink?.label || "",
-            projectId: selectedLink?.projectId || "",
-            soId: selectedLink?.soId || "",
-            poId: selectedLink?.poId || ""
+            linkType: selectedLinks[0]?.type || "",
+            linkLabel: selectedLinks.map(link => link.label).filter(Boolean).join(" | "),
+            projectId: selectedLinks[0]?.projectId || "",
+            soId: selectedLinks[0]?.soId || "",
+            poId: selectedLinks[0]?.poId || "",
+            linkRefs: selectedLinks.map(link => ({
+                type: link.type || "",
+                label: link.label || "",
+                projectId: link.projectId || "",
+                soId: link.soId || "",
+                poId: link.poId || ""
+            }))
         };
     }
 
@@ -282,7 +386,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 <td><button type="button" class="task-name-btn">${escapeHtml(task.name || "Untitled Task")}</button></td>
                 <td>${escapeHtml(task.dueDate || "-")}</td>
                 <td><span class="task-priority-badge ${getPriorityBadgeClass(task.priority)}">${escapeHtml(task.priority || "mid")}</span></td>
-                <td>${task.linkLabel ? `<button type="button" class="task-name-btn linked-record-btn">${escapeHtml(task.linkLabel)}</button>` : '<span class="task-notes-cell">-</span>'}</td>
+                <td>${task.linkLabel ? `<button type="button" class="task-name-btn linked-record-btn">${escapeHtml(task.linkLabel)}</button>${Array.isArray(task.linkRefs) && task.linkRefs.length > 1 ? `<div class="task-notes-cell">${escapeHtml(`${task.linkRefs.length} linked records`)}</div>` : ""}` : '<span class="task-notes-cell">-</span>'}</td>
                 <td class="task-notes-cell">${escapeHtml(task.notes || "-")}</td>
             `;
 
@@ -327,7 +431,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     taskLinkLevelInput?.addEventListener("change", () => {
-        selectedLink = null;
+        selectedLinks = [];
         taskLinkSearchInput.value = "";
         renderSelectedLinkPreview();
         renderLinkSearchResults();
@@ -352,10 +456,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
     window.openTaskModalById = function(taskId) {
         const tasks = getTasks();
-        const task = tasks.find(item => String(item.taskId) === String(taskId));
+        const task = tasks.find(item => String(item.id ?? item.taskId) === String(taskId));
         if (!task) return;
         openTaskModal(task);
     };
+
+    document.addEventListener("pm:projects-changed", () => {
+        if (!taskModal.classList.contains("hidden")) {
+            renderLinkSearchResults();
+        }
+    });
 
     renderTasks();
 });

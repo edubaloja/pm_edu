@@ -25,6 +25,7 @@ const FoldersDB = {
             folderName: folder.folderName || folder.name || "",
             description: folder.description || "",
             color: folder.color || "#F8BBD0",
+            customTable: folder.customTable && typeof folder.customTable === "object" ? folder.customTable : undefined,
             items: Array.isArray(folder.items) ? folder.items.map(item => this.normalizeItem(item)) : []
         };
     },
